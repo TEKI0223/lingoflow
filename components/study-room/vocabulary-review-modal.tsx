@@ -18,6 +18,7 @@ import type { VocabularyExplanation } from '@/lib/ai/services';
 import type { SelectedWord } from '@/hooks/use-vocabulary-review';
 import { getExplainDictationPrompt } from '@/lib/ai/prompts';
 import { useJsonValidation } from '@/hooks/use-json-validation';
+import { copyTextToClipboard } from '@/lib/utils/clipboard';
 
 export type { SelectedWord };
 
@@ -312,7 +313,7 @@ export function VocabularyReviewModal({
 
   const handleCopyAndContinue = async () => {
     try {
-      await navigator.clipboard.writeText(editablePrompt);
+      await copyTextToClipboard(editablePrompt);
       setPromptCopied(true);
       setTimeout(() => setPromptCopied(false), 1500);
       updateNotice({ tone: 'success', text: t('promptCopiedToast') });

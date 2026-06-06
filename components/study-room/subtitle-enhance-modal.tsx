@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { DEFAULT_MODEL_ID, MODEL_OPTIONS } from '@/lib/ai/client';
+import { copyTextToClipboard } from '@/lib/utils/clipboard';
 import type { TranscriptSegment } from '@/types/transcript';
 
 const PROMPT_LANGUAGE_KEY = 'lingo-prompt-language';
@@ -155,7 +156,7 @@ export function SubtitleEnhanceModal({
 
   const handleCopyAndContinue = async () => {
     try {
-      await navigator.clipboard.writeText(editablePrompt);
+      await copyTextToClipboard(editablePrompt);
       setPromptCopied(true);
       setTimeout(() => setPromptCopied(false), 1500);
       setNotice({ tone: 'success', text: t('promptCopiedToast') });
