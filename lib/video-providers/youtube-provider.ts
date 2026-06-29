@@ -34,6 +34,7 @@ declare namespace YT {
       onReady?: (event: { target: Player }) => void;
       onStateChange?: (event: { data: number }) => void;
       onError?: (event: { data: number }) => void;
+      onApiChange?: () => void;
     };
   }
   class Player {
@@ -51,6 +52,9 @@ declare namespace YT {
     unMute(): void;
     isMuted(): boolean;
     destroy(): void;
+    getOptions?(module?: string): string[];
+    setOption?(module: string, option: string, value: unknown): void;
+    unloadModule?(module: string): void;
   }
 }
 
@@ -90,6 +94,8 @@ export class YouTubeProvider implements VideoProvider {
   private container: HTMLDivElement | null = null;
   private emitter = new EventEmitter();
   private timeUpdateInterval: ReturnType<typeof setInterval> | null = null;
+  private captionSuppressTimers: ReturnType<typeof setTimeout>[] = [];
+  private hasScheduledInitialCaptionSuppression = false;
   private currentState: PlayerState = 'unstarted';
 
   async initialize(
@@ -125,10 +131,12 @@ export class YouTubeProvider implements VideoProvider {
           controls: 0,
           disablekb: 1,
           iv_load_policy: 3,
+          cc_load_policy: 0,
         },
         events: {
           onReady: () => {
             if (options?.muted) this.player?.mute();
+            this.scheduleInitialNativeCaptionSuppression();
             this.startTimeUpdates();
             this.emitter.emit('ready');
             resolve();
@@ -147,6 +155,9 @@ export class YouTubeProvider implements VideoProvider {
           onError: (event) => {
             this.emitter.emit('error', event.data);
           },
+          onApiChange: () => {
+            this.scheduleInitialNativeCaptionSuppression();
+          },
         },
       });
     });
@@ -154,6 +165,7 @@ export class YouTubeProvider implements VideoProvider {
 
   destroy(): void {
     this.stopTimeUpdates();
+    this.clearCaptionSuppressTimers();
     this.player?.destroy(); // YouTube removes the <iframe> it created
     this.player = null;
     // Clean out container so the next initialize() starts fresh
@@ -229,5 +241,27 @@ export class YouTubeProvider implements VideoProvider {
       clearInterval(this.timeUpdateInterval);
       this.timeUpdateInterval = null;
     }
+  }
+
+  private scheduleInitialNativeCaptionSuppression(): void {
+    if (this.hasScheduledInitialCaptionSuppression) return;
+    this.hasScheduledInitialCaptionSuppression = true;
+
+    this.clearCaptionSuppressTimers();
+    [0, 250, 750, 1500, 3000].forEach((delay) => {
+      const timer = setTimeout(() => this.suppressNativeCaptions(), delay);
+      this.captionSuppressTimers.push(timer);
+    });
+  }
+
+  private clearCaptionSuppressTimers(): void {
+    this.captionSuppressTimers.forEach((timer) => clearTimeout(timer));
+    this.captionSuppressTimers = [];
+  }
+
+  private suppressNativeCaptions(): void {
+    this.player?.setOption?.('captions', 'track', {});
+    this.player?.setOption?.('captions', 'track', null);
+    this.player?.unloadModule?.('captions');
   }
 }
