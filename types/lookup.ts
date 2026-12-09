@@ -1,0 +1,37 @@
+import type { SelectedToken } from '@/lib/utils/subtitle-tokens';
+
+export const LOOKUP_KINDS = ['word', 'phrase', 'phrasal_verb', 'idiom'] as const;
+export type LookupKind = (typeof LOOKUP_KINDS)[number];
+
+/** A saved AI lookup of a word or expression at one place in a video. */
+export interface WordLookup {
+  id: string;
+  /** Display text of what was selected, gaps shown as "…". */
+  selectedText: string;
+  /** The selected word positions (with token text) in the transcript. */
+  tokens: SelectedToken[];
+  startTime: number;
+  endTime: number;
+  /** Subtitle text spanning the selection, as it was when looked up. */
+  sentence: string;
+  canonicalForm: string;
+  kind: LookupKind;
+  partOfSpeech: string | null;
+  explanation: string;
+  usageNote: string | null;
+  /** Lemmas of the words making up the expression. */
+  components: string[];
+  /** Known inflected forms of the canonical form (single words only). */
+  forms: string[];
+  model: string | null;
+  userEdited: boolean;
+  createdAt: string;
+}
+
+export interface LookupEditPayload {
+  canonicalForm?: string;
+  kind?: LookupKind;
+  partOfSpeech?: string | null;
+  explanation?: string;
+  usageNote?: string | null;
+}
