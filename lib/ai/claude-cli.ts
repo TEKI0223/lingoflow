@@ -1,9 +1,7 @@
 import 'server-only';
 
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import os from 'node:os';
-import path from 'node:path';
 
 /**
  * Calls Claude through the locally installed Claude Code CLI (`claude -p`), so
@@ -59,21 +57,11 @@ export class ClaudeCliError extends Error {
   }
 }
 
-let cachedBinary: string | null = null;
-
-function resolveClaudeBinary(): string {
-  if (cachedBinary) return cachedBinary;
-  const fromEnv = process.env.CLAUDE_CLI_PATH;
-  const candidates = [
-    fromEnv,
-    path.join(os.homedir(), '.local', 'bin', 'claude'),
-    path.join(os.homedir(), '.claude', 'local', 'claude'),
-    '/opt/homebrew/bin/claude',
-    '/usr/local/bin/claude',
-  ].filter((p): p is string => Boolean(p));
-
-  cachedBinary = candidates.find((p) => existsSync(p)) ?? 'claude';
-  return cachedBinary;
+// Where the Claude CLI is usually installed; added to the child's PATH because a
+// server started from a GUI or service may not have the user's shell PATH.
+function extraBinDirs(): string[] {
+  const home = os.homedir();
+  return [`${home}/.local/bin`, `${home}/.claude/local`, '/opt/homebrew/bin', '/usr/local/bin'];
 }
 
 function buildEnv(): NodeJS.ProcessEnv {
@@ -81,6 +69,7 @@ function buildEnv(): NodeJS.ProcessEnv {
   for (const [key, value] of Object.entries(process.env)) {
     if (!shouldStripEnv(key)) env[key] = value;
   }
+  env.PATH = [...extraBinDirs(), env.PATH ?? ''].filter(Boolean).join(':');
   return env as NodeJS.ProcessEnv;
 }
 
@@ -120,7 +109,7 @@ export async function runClaudeCli(options: ClaudeCliOptions): Promise<ClaudeCli
   if (options.effort) args.push('--effort', options.effort);
   if (options.jsonSchema) args.push('--json-schema', JSON.stringify(options.jsonSchema));
 
-  const binary = resolveClaudeBinary();
+  const binary = process.env.CLAUDE_CLI_PATH || 'claude';
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
   const stdout = await new Promise<string>((resolve, reject) => {

@@ -17,7 +17,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { getEnhancementPrompt } from '@/lib/ai/prompts';
-import { reconstructSegmentsFromGroupings } from '@/lib/ai/services';
+import { reconstructSegmentsFromGroupings } from '@/lib/ai/enhance-format';
 import { fetchAIEnhancement } from '@/lib/api/ai';
 import { useJsonValidation } from '@/hooks/use-json-validation';
 import {
