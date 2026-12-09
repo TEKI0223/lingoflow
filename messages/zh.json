@@ -277,5 +277,39 @@
     "language": "界面语言",
     "rewindDefault": "默认回溯时长",
     "theme": "主题"
+  },
+  "lookup": {
+    "query": "查询",
+    "cancel": "取消",
+    "close": "关闭",
+    "edit": "编辑",
+    "save": "保存",
+    "delete": "删除",
+    "confirmDelete": "再点一次删除",
+    "retry": "重试",
+    "loading": "正在查询…",
+    "failed": "查询失败",
+    "saveFailed": "保存失败",
+    "deleteFailed": "删除失败",
+    "selectionHint": "拖动或 Shift+点击选短语（可跨行）· ⌘/Ctrl+点击选不连续的词",
+    "keysHint": "Enter 查询 · Esc 取消",
+    "browseHint": "暂停时 ↑/↓ 查看前后字幕",
+    "canonicalForm": "原形",
+    "kind": "类型",
+    "partOfSpeech": "词性",
+    "explanation": "释义",
+    "usageNote": "用法",
+    "forms": "词形",
+    "model": "模型",
+    "edited": "已修改",
+    "saved": "已保存",
+    "explanationRequired": "释义不能为空",
+    "canonicalRequired": "原形不能为空",
+    "kinds": {
+      "word": "单词",
+      "phrase": "短语",
+      "phrasal_verb": "短语动词",
+      "idiom": "习语"
+    }
   }
 }

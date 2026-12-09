@@ -18,7 +18,7 @@ LingoFlow 是一个个人使用的英语学习软件，核心目标是帮助用�
 - Supabase SSR client 和数据库
 - `components/ui` 中的 shadcn 风格 UI primitives
 - Tiptap 用于 Echo Scribe 编辑器
-- 通过 `@google/generative-ai` 使用 Gemini，处理 AI 字幕和词汇辅助功能
+- AI：`lib/ai/models.ts` 是模型目录（客户端可安全引用）。默认用本机 Claude CLI（`claude -p`，走用户自己的 Claude 订阅登录，只在本机运行服务时可用，见 `lib/ai/claude-cli.ts`）；也可选 Gemini / OpenAI / DeepSeek（需要对应 API Key）。客户端组件不要 import `lib/ai/client.ts` 或 `lib/ai/services.ts`（它们会带入 server-only 代码），纯解析逻辑放在 `lib/ai/enhance-format.ts`
 
 ## 常用命令
 
@@ -33,6 +33,8 @@ LingoFlow 是一个个人使用的英语学习软件，核心目标是帮助用�
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `BILIBILI_COOKIE` 可选；只有当 Bilibili 字幕访问需要登录 cookie 时才需要。
+- `GEMINI_API_KEY`、`OPENAI_API_KEY`、`DEEPSEEK_API_KEY` 可选；只在选用对应模型时需要。
+- `CLAUDE_CLI_PATH` 可选；Claude CLI 不在 PATH 或 `~/.local/bin` 时指定其路径。使用 Claude 订阅模型前需先安装 CLI 并运行一次 `claude` 登录。
 
 只在说明文档中写环境变量名、用途和是否必需，不要写真实 secret、cookie 或 token。需要新增环境变量时，同步更新 `.env.example` 和本文件。
 
@@ -75,6 +77,7 @@ LingoFlow 是一个个人使用的英语学习软件，核心目标是帮助用�
 - AI 润色后的字幕保存为 `subtitle-enhanced`；原始抓取字幕是 `subtitle-raw`；`audio-transcribed` 预留但尚未实现；完全失败是 `failed`。
 - Bilibili 视频可以在没有字幕的情况下先保存，之后用户可在学习页手动上传字幕。
 - 用户词汇、标注、进度和听写内容与共享视频/字幕记录分开保存。
+- 字幕剧场支持选词查询：点击单词、拖动或 Shift+点击（可跨行）选短语、⌘/Ctrl+点击选不连续的词；查询结果自动保存到 `user_lookups`（每次出现一行，含 token 位置、时间戳、上下文和该语境下的释义，可编辑/删除）。`user_vocabulary` 作为按原形去重的词条表（`kind`、`components` 记录短语的组成原形）。词形→原形用 `data/ecdict/lemma.en.txt`（`lib/lexicon/lemma.ts`）。
 
 ## 数据流程
 

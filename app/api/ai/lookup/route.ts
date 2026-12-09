@@ -54,7 +54,10 @@ export async function POST(request: Request) {
       );
     }
     if (tokens[tokens.length - 1].s - tokens[0].s >= MAX_SEGMENT_SPAN) {
-      return NextResponse.json({ error: 'Selection spans too many subtitle lines' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Selection spans too many subtitle lines' },
+        { status: 400 },
+      );
     }
 
     const result = await lookupSelection({

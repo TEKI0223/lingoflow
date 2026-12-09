@@ -5,7 +5,12 @@ import { getDbAccess } from '@/lib/supabase/access';
 import { getWordForms } from '@/lib/lexicon/lemma';
 import type { LookupResult } from '@/lib/ai/lookup';
 import type { SelectedToken } from '@/lib/utils/subtitle-tokens';
-import { LOOKUP_KINDS, type LookupEditPayload, type LookupKind, type WordLookup } from '@/types/lookup';
+import {
+  LOOKUP_KINDS,
+  type LookupEditPayload,
+  type LookupKind,
+  type WordLookup,
+} from '@/types/lookup';
 import type { TranscriptSegment } from '@/types/transcript';
 
 const LOOKUP_COLUMNS =
@@ -73,7 +78,9 @@ export class LookupAuthError extends Error {
 }
 
 /** Video row, its English transcript, and metadata needed to run a lookup. */
-export async function getVideoLookupContext(videoExtId: string): Promise<VideoLookupContext | null> {
+export async function getVideoLookupContext(
+  videoExtId: string,
+): Promise<VideoLookupContext | null> {
   const { db } = await requireAccess();
   const { data: video } = await db
     .from('videos')
@@ -290,7 +297,11 @@ export async function updateLookup(id: string, payload: LookupEditPayload): Prom
 }
 
 /** Removes a lexeme row nothing refers to any more (no lookups, no CC/Scribe annotations). */
-async function deleteVocabularyIfOrphaned(db: SupabaseClient, userId: string, vocabularyId: string) {
+async function deleteVocabularyIfOrphaned(
+  db: SupabaseClient,
+  userId: string,
+  vocabularyId: string,
+) {
   const [{ count: lookupCount }, { count: annotationCount }] = await Promise.all([
     db
       .from('user_lookups')

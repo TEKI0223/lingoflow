@@ -277,5 +277,39 @@
     "language": "Language",
     "rewindDefault": "Default Rewind Duration",
     "theme": "Theme"
+  },
+  "lookup": {
+    "query": "Look up",
+    "cancel": "Cancel",
+    "close": "Close",
+    "edit": "Edit",
+    "save": "Save",
+    "delete": "Delete",
+    "confirmDelete": "Click again to delete",
+    "retry": "Retry",
+    "loading": "Looking up…",
+    "failed": "Lookup failed",
+    "saveFailed": "Could not save",
+    "deleteFailed": "Could not delete",
+    "selectionHint": "Drag or Shift+click for a phrase (across lines) · ⌘/Ctrl+click for separate words",
+    "keysHint": "Enter to look up · Esc to cancel",
+    "browseHint": "While paused, ↑/↓ shows earlier/later lines",
+    "canonicalForm": "Base form",
+    "kind": "Type",
+    "partOfSpeech": "Part of speech",
+    "explanation": "Meaning",
+    "usageNote": "Usage",
+    "forms": "Forms",
+    "model": "Model",
+    "edited": "Edited",
+    "saved": "Saved",
+    "explanationRequired": "Meaning can't be empty",
+    "canonicalRequired": "Base form can't be empty",
+    "kinds": {
+      "word": "Word",
+      "phrase": "Phrase",
+      "phrasal_verb": "Phrasal verb",
+      "idiom": "Idiom"
+    }
   }
 }

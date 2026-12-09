@@ -138,8 +138,7 @@ export function resolveTokenPositions(
       const window = flat.slice(start, start + wanted.length);
       if (window.length < wanted.length) break;
       const ok = window.every(
-        (pos, i) =>
-          normalizeToken(getWordTokens(segments[pos.s].text)[pos.w] ?? '') === wanted[i],
+        (pos, i) => normalizeToken(getWordTokens(segments[pos.s].text)[pos.w] ?? '') === wanted[i],
       );
       if (ok) {
         return window.map((pos) => ({

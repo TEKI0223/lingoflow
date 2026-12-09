@@ -74,11 +74,7 @@ export interface LookupResult {
   locale: string;
 }
 
-function collectContext(
-  segments: TranscriptSegment[],
-  from: number,
-  step: 1 | -1,
-): string {
+function collectContext(segments: TranscriptSegment[], from: number, step: 1 | -1): string {
   const parts: string[] = [];
   let chars = 0;
   for (

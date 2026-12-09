@@ -1,10 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { CheckCircle2, TriangleAlert } from 'lucide-react';
 import { useTranscriptSync } from '@/hooks/use-transcript-sync';
 import { useVideoPlayer } from '@/hooks/use-video-player';
+import { useCinemaLookup } from '@/hooks/use-cinema-lookup';
 import { usePlaybackProgress } from '@/hooks/use-playback-progress';
 import { SubtitleUploadPanel } from '@/components/transcript/subtitle-upload-panel';
 import { VideoProgressLine } from '@/components/video/video-progress-line';
@@ -13,6 +14,9 @@ import { LocaleSwitcher } from '@/components/layout/locale-switcher';
 import { LogoutButton } from '@/components/layout/logout-button';
 import { ThemeSwitcher } from '@/components/layout/theme-switcher';
 import { VideoSessionHeader } from './video-session-header';
+import { CinemaSubtitleLine } from './cinema-subtitle-line';
+import { LookupCard } from './lookup-card';
+import type { WordLookup } from '@/types/lookup';
 import type { TranscriptSegment } from '@/types/transcript';
 
 interface CinemaRoomProps {
@@ -20,6 +24,7 @@ interface CinemaRoomProps {
   title?: string | null;
   videoUrl: string;
   segments: TranscriptSegment[];
+  initialLookups?: WordLookup[];
   transcriptError?: string;
 }
 
@@ -34,12 +39,14 @@ function getCenteredSubtitleRows(
   segments: TranscriptSegment[],
   activeIndex: number,
   currentTime: number,
+  rowOffset = 0,
 ) {
   if (segments.length === 0) return [];
 
   const nextIndex = segments.findIndex((segment) => segment.start_time > currentTime);
-  const centerIndex =
+  const baseIndex =
     activeIndex >= 0 ? activeIndex : nextIndex >= 0 ? nextIndex : Math.max(segments.length - 1, 0);
+  const centerIndex = Math.min(Math.max(baseIndex + rowOffset, 0), segments.length - 1);
   const start = Math.max(0, Math.min(centerIndex - 1, segments.length - 3));
 
   return segments.slice(start, start + 3).map((segment, offset) => ({
@@ -53,9 +60,11 @@ export function CinemaRoom({
   title,
   videoUrl,
   segments: initialSegments,
+  initialLookups = [],
   transcriptError,
 }: CinemaRoomProps) {
   const t = useTranslations('studyRoom');
+  const locale = useLocale();
   const shellRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const headerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -63,6 +72,8 @@ export function CinemaRoom({
   const [liveSegments, setLiveSegments] = useState<TranscriptSegment[]>(initialSegments);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
   const [showHeader, setShowHeader] = useState(true);
+  // While paused, ↑/↓ shifts the visible subtitle window to earlier/later lines.
+  const [rowOffset, setRowOffset] = useState(0);
   const seekStep = useSeekStep();
 
   const player = useVideoPlayer({ containerRef, videoUrl });
@@ -75,10 +86,24 @@ export function CinemaRoom({
     seekTo: player.seekTo,
   });
   const { activeSegmentIndex } = useTranscriptSync(liveSegments, player.currentTime);
+  const lookup = useCinemaLookup({
+    videoId,
+    segments: liveSegments,
+    initialLookups,
+    player,
+    locale,
+  });
+
+  // Snap back to the live subtitle window whenever playback resumes.
+  const [lastPlayerState, setLastPlayerState] = useState(player.playerState);
+  if (player.playerState !== lastPlayerState) {
+    setLastPlayerState(player.playerState);
+    if (player.playerState === 'playing') setRowOffset(0);
+  }
 
   const subtitleRows = useMemo(
-    () => getCenteredSubtitleRows(liveSegments, activeSegmentIndex, player.currentTime),
-    [activeSegmentIndex, liveSegments, player.currentTime],
+    () => getCenteredSubtitleRows(liveSegments, activeSegmentIndex, player.currentTime, rowOffset),
+    [activeSegmentIndex, liveSegments, player.currentTime, rowOffset],
   );
 
   const handleSubtitleUploaded = useCallback(
@@ -131,6 +156,35 @@ export function CinemaRoom({
         return;
       }
 
+      if (e.key === 'Escape' && lookup.isOpen) {
+        e.preventDefault();
+        lookup.dismiss();
+        return;
+      }
+
+      if (
+        e.key === 'Enter' &&
+        lookup.selection.length > 0 &&
+        !lookup.activeLookup &&
+        lookup.status !== 'loading'
+      ) {
+        e.preventDefault();
+        void lookup.runLookup();
+        return;
+      }
+
+      if (
+        (e.key === 'ArrowUp' || e.key === 'ArrowDown') &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        player.playerState !== 'playing'
+      ) {
+        e.preventDefault();
+        setRowOffset((offset) => offset + (e.key === 'ArrowUp' ? -1 : 1));
+        return;
+      }
+
       if (e.code === 'Space' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
         e.preventDefault();
         player.togglePlay();
@@ -150,7 +204,7 @@ export function CinemaRoom({
 
     window.addEventListener('keydown', handleGlobalKeyDown, true);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown, true);
-  }, [player, seekStep]);
+  }, [lookup, player, seekStep]);
 
   return (
     <div
@@ -227,23 +281,37 @@ export function CinemaRoom({
 
               <div className="pointer-events-none absolute inset-x-0 bottom-5 z-20 flex justify-center px-4 sm:bottom-7 sm:px-8">
                 {subtitleRows.length > 0 ? (
-                  <div className="pointer-events-auto max-w-[92%] select-text space-y-1 text-center text-white">
-                    {subtitleRows.map(({ segment, index }) => {
-                      const isActive = index === activeSegmentIndex;
-
-                      return (
-                        <p
+                  <div className="flex w-full flex-col items-center gap-2">
+                    {lookup.isOpen && (
+                      <LookupCard
+                        selectionText={lookup.selectionText}
+                        lookup={lookup.activeLookup}
+                        status={lookup.status}
+                        error={lookup.error}
+                        modelId={lookup.modelId}
+                        onModelChange={lookup.setModelId}
+                        onQuery={() => void lookup.runLookup()}
+                        onClose={lookup.dismiss}
+                        onSave={lookup.saveEdit}
+                        onDelete={lookup.deleteActive}
+                        onSeek={player.seekTo}
+                      />
+                    )}
+                    <div className="pointer-events-auto max-w-[92%] space-y-1 text-center text-white">
+                      {subtitleRows.map(({ segment, index }) => (
+                        <CinemaSubtitleLine
                           key={`${segment.start_time}-${index}`}
-                          className={`cursor-text rounded bg-black/55 px-2.5 py-1 leading-relaxed shadow-[0_2px_10px_rgba(0,0,0,0.65)] [text-shadow:0_1px_3px_rgba(0,0,0,0.95)] ${
-                            isActive
-                              ? 'text-base font-semibold text-white sm:text-lg'
-                              : 'text-sm text-white/70 sm:text-base'
-                          }`}
-                        >
-                          {segment.text}
-                        </p>
-                      );
-                    })}
+                          text={segment.text}
+                          segmentIndex={index}
+                          isActive={index === activeSegmentIndex}
+                          selectionKeys={lookup.selectionKeys}
+                          activeKeys={lookup.activeKeys}
+                          lookupByPosition={lookup.lookupByPosition}
+                          onWordPointerDown={lookup.onWordPointerDown}
+                          onWordPointerEnter={lookup.onWordPointerEnter}
+                        />
+                      ))}
+                    </div>
                   </div>
                 ) : (
                   <p className="pointer-events-auto max-w-[92%] select-text rounded bg-black/55 px-3 py-1.5 text-center text-sm text-white/75 shadow-[0_2px_10px_rgba(0,0,0,0.65)] [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]">

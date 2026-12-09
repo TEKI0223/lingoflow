@@ -277,5 +277,39 @@
     "language": "表示言語",
     "rewindDefault": "デフォルト巻き戻し時間",
     "theme": "テーマ"
+  },
+  "lookup": {
+    "query": "調べる",
+    "cancel": "キャンセル",
+    "close": "閉じる",
+    "edit": "編集",
+    "save": "保存",
+    "delete": "削除",
+    "confirmDelete": "もう一度押して削除",
+    "retry": "再試行",
+    "loading": "調べています…",
+    "failed": "検索に失敗しました",
+    "saveFailed": "保存できませんでした",
+    "deleteFailed": "削除できませんでした",
+    "selectionHint": "ドラッグまたは Shift+クリックでフレーズ（行をまたげます）· ⌘/Ctrl+クリックで離れた語",
+    "keysHint": "Enter で検索 · Esc でキャンセル",
+    "browseHint": "一時停止中は ↑/↓ で前後の字幕を表示",
+    "canonicalForm": "原形",
+    "kind": "種類",
+    "partOfSpeech": "品詞",
+    "explanation": "意味",
+    "usageNote": "用法",
+    "forms": "語形",
+    "model": "モデル",
+    "edited": "編集済み",
+    "saved": "保存済み",
+    "explanationRequired": "意味を入力してください",
+    "canonicalRequired": "原形を入力してください",
+    "kinds": {
+      "word": "単語",
+      "phrase": "フレーズ",
+      "phrasal_verb": "句動詞",
+      "idiom": "イディオム"
+    }
   }
 }
