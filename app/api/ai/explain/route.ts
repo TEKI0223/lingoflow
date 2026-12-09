@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { AI_FEATURE_DISABLED_ERROR, AI_FEATURES } from '@/lib/ai/features';
 import { explainTextVocabulary } from '@/lib/ai/services';
 
 function getErrorMessage(error: unknown): string {
@@ -7,6 +8,12 @@ function getErrorMessage(error: unknown): string {
 }
 
 export async function POST(request: Request) {
+  if (!AI_FEATURES.explain) {
+    return NextResponse.json(
+      { error: AI_FEATURE_DISABLED_ERROR, code: AI_FEATURE_DISABLED_ERROR },
+      { status: 403 },
+    );
+  }
   try {
     const { text, wordsToExplain, locale = 'zh', modelId } = await request.json();
 

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { AI_FEATURE_DISABLED_ERROR, AI_FEATURES } from '@/lib/ai/features';
 import { lookupSelection } from '@/lib/ai/lookup';
 import { ClaudeCliError } from '@/lib/ai/claude-cli';
 import { createLookup, getVideoLookupContext, LookupAuthError } from '@/lib/db/lookups';
@@ -22,6 +23,12 @@ function parsePositions(value: unknown): TokenPosition[] | null {
 
 /** Looks up selected subtitle words with AI and saves the result. */
 export async function POST(request: Request) {
+  if (!AI_FEATURES.lookup) {
+    return NextResponse.json(
+      { error: AI_FEATURE_DISABLED_ERROR, code: AI_FEATURE_DISABLED_ERROR },
+      { status: 403 },
+    );
+  }
   try {
     const body = (await request.json()) as {
       videoId?: unknown;

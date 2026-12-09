@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { AI_FEATURE_DISABLED_ERROR, AI_FEATURES } from '@/lib/ai/features';
 import { enhanceSubtitlesForLearners } from '@/lib/ai/services';
 import type { TranscriptSegment } from '@/types/transcript';
 
@@ -8,6 +9,12 @@ function getErrorMessage(error: unknown): string {
 }
 
 export async function POST(request: Request) {
+  if (!AI_FEATURES.enhance) {
+    return NextResponse.json(
+      { error: AI_FEATURE_DISABLED_ERROR, code: AI_FEATURE_DISABLED_ERROR },
+      { status: 403 },
+    );
+  }
   try {
     const {
       segments,

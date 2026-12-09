@@ -27,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { AI_FEATURES } from '@/lib/ai/features';
 import { DEFAULT_MODEL_ID, MODEL_OPTIONS } from '@/lib/ai/models';
 import { copyTextToClipboard } from '@/lib/utils/clipboard';
 import type { TranscriptSegment } from '@/types/transcript';
@@ -129,6 +130,7 @@ export function SubtitleEnhanceModal({
 
   const handleModeChange = (next: Mode) => {
     if (isRunning || isSaving) return;
+    if (next === 'auto' && !AI_FEATURES.enhance) return;
     setMode(next);
     setStep(next === 'manual' ? 'manual_prompt' : 'auto_config');
     setNotice(null);
@@ -238,7 +240,9 @@ export function SubtitleEnhanceModal({
       : 'border-red-300/70 bg-red-50 text-red-700';
 
   // Mode toggle is shown only on the entry screen of each flow.
-  const showModeToggle = step === 'manual_prompt' || step === 'auto_config';
+  // Hidden entirely while the in-app AI call is switched off (manual paste only).
+  const showModeToggle =
+    AI_FEATURES.enhance && (step === 'manual_prompt' || step === 'auto_config');
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
