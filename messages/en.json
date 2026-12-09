@@ -215,7 +215,13 @@
     "fillHintReveal": "Show Answer",
     "fillCheck": "Check",
     "fillRetry": "Retry",
-    "fillHintLabel": "Hint"
+    "fillHintLabel": "Hint",
+    "resegment": "Re-cut",
+    "resegmentHint": "Re-cut subtitles into sentences from YouTube's per-word timings: no AI, word-accurate timing",
+    "resegmentConfirm": "Re-cut subtitles from YouTube's per-word timings?\n\nThis replaces the current subtitles (including AI-enhanced text). Saved selections and lookups are moved to their new positions.",
+    "resegmentSuccess": "Re-cut: {from} cues → {to} sentences. Reloading…",
+    "resegmentFailed": "Couldn't re-cut the subtitles. Please try again later.",
+    "resegmentNoWords": "No per-word timings for this video: it may use manual captions, which are already split into sentences."
   },
   "video": {
     "back": "Back",
@@ -248,6 +254,7 @@
     "clearSelectionConfirmBody": "This will remove {count} selected words from the current selection.",
     "sourceEnhanced": "AI Enhanced",
     "sourceRaw": "Raw Subtitles",
+    "sourceAligned": "Word-timed",
     "sourceAudio": "AI Transcribed",
     "sourceFailed": "Load Failed",
     "uploadTitle": "Upload subtitles to continue",

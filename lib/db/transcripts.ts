@@ -1,10 +1,12 @@
 import { createClient } from '@/lib/supabase/server';
-import type { TranscriptSegment } from '@/types/transcript';
+import type { TimedWord, TranscriptSegment } from '@/types/transcript';
 import type { TranscriptSource } from '@/lib/pipeline/transcription-pipeline';
+import { encodeWords } from '@/lib/utils/word-timing';
 
 // Only these quality levels are worth caching
 const CACHEABLE_QUALITIES: TranscriptSource[] = [
   'subtitle-raw',
+  'subtitle-aligned',
   'subtitle-enhanced',
   'audio-transcribed',
 ];
@@ -12,6 +14,7 @@ const CACHEABLE_QUALITIES: TranscriptSource[] = [
 // Quality priority: higher index = better quality
 const QUALITY_RANK: Record<string, number> = {
   'subtitle-raw': 0,
+  'subtitle-aligned': 1,
   'audio-transcribed': 1,
   'subtitle-enhanced': 2,
 };
@@ -77,8 +80,11 @@ export async function upsertTranscript(
   quality: TranscriptSource,
   segments: TranscriptSegment[],
   existingTranscriptId?: string,
+  words?: TimedWord[],
 ): Promise<void> {
   if (!CACHEABLE_QUALITIES.includes(quality) || segments.length === 0) return;
+  // Only overwrite stored word timings when we have new ones.
+  const wordsColumn = words && words.length > 0 ? { words: encodeWords(words) } : {};
 
   try {
     const supabase = await createClient();
@@ -101,15 +107,17 @@ export async function upsertTranscript(
         return;
       }
 
-      await supabase
+      const { error: updateError } = await supabase
         .from('transcripts')
         .update({
           segments,
+          ...wordsColumn,
           quality,
           status: 'completed',
           updated_at: new Date().toISOString(),
         })
         .eq('id', existingTranscriptId);
+      if (updateError) console.error('[DB: Transcript] Failed to update transcript:', updateError);
       return;
     }
 
@@ -123,17 +131,19 @@ export async function upsertTranscript(
     if (!video) return; // Video not in DB yet — skip caching for now
 
     // Insert new transcript row (upsert on video_id + language)
-    await supabase.from('transcripts').upsert(
+    const { error: upsertError } = await supabase.from('transcripts').upsert(
       {
         video_id: video.id,
         language: lang,
         segments,
+        ...wordsColumn,
         quality,
         status: 'completed',
         updated_at: new Date().toISOString(),
       },
       { onConflict: 'video_id,language' },
     );
+    if (upsertError) console.error('[DB: Transcript] Failed to save transcript:', upsertError);
   } catch (err) {
     console.error('[DB: Transcript] Failed to upsert transcript:', err);
   }

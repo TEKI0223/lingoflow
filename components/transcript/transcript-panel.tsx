@@ -125,6 +125,7 @@ export function TranscriptPanel({
     { label: string; variant: 'default' | 'secondary' | 'outline' }
   > = {
     'subtitle-enhanced': { label: t('sourceEnhanced'), variant: 'default' },
+    'subtitle-aligned': { label: t('sourceAligned'), variant: 'secondary' },
     'subtitle-raw': { label: t('sourceRaw'), variant: 'secondary' },
     'audio-transcribed': { label: t('sourceAudio'), variant: 'default' },
     failed: { label: t('sourceFailed'), variant: 'outline' },

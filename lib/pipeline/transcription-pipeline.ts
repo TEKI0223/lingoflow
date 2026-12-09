@@ -1,58 +1,41 @@
-import type { TranscriptSegment } from '@/types/transcript';
+import type { TimedWord, TranscriptSegment } from '@/types/transcript';
 import type { VideoSourceType } from '@/types/video';
 import { fetchSubtitles } from '@/lib/services/subtitle-fetcher';
-import { enhanceSubtitlesForLearners } from '@/lib/ai/services';
+import { segmentWords } from '@/lib/utils/word-timing';
 
 export type TranscriptSource =
-  | 'subtitle-enhanced' // Level 1+2: subtitles found and AI-enhanced
-  | 'subtitle-raw' // Level 1 only: subtitles found, AI unavailable
-  | 'audio-transcribed' // Level 3: no subtitles, used audio transcription
-  | 'failed'; // All levels failed
+  | 'subtitle-enhanced' // AI-enhanced (manual action from the study room)
+  | 'subtitle-aligned' // ASR captions re-cut into sentences from per-word timings
+  | 'subtitle-raw' // subtitles as fetched / uploaded
+  | 'audio-transcribed' // no subtitles, used audio transcription (not implemented)
+  | 'failed'; // nothing usable
 
 export interface PipelineResult {
   segments: TranscriptSegment[];
   source: TranscriptSource;
   subtitleType: 'manual' | 'auto-generated' | 'none';
   aiEnhanced: boolean;
+  /** Per-word timings (ASR tracks only), kept so the transcript can be re-cut later. */
+  words?: TimedWord[];
   error?: string;
 }
 
 /**
- * Two-level transcription pipeline (DB agnostic).
+ * Transcription pipeline (DB agnostic). No AI runs here: AI enhancement is a
+ * manual action in the study room.
  *
- * Pipeline levels:
- *   Level 1: Fetch subtitles from YouTube (fast, free)
- *   Level 2: AI enhancement via Gemini (low cost, text tokens only)
- *   Level 3: No subtitles -> return "failed" (audio not implemented yet)
+ *   1. Fetch subtitles (YouTube / Bilibili).
+ *   2. If the track is YouTube ASR, the fetcher also returns per-word timings;
+ *      re-cut those into sentence segments in code ('subtitle-aligned').
+ *      Otherwise keep the fetched cues ('subtitle-raw').
  */
 export async function runTranscriptionPipeline(
   sourceType: VideoSourceType,
   videoId: string,
   preferredLang: string = 'en',
-  initialState?: { segments: TranscriptSegment[]; quality: TranscriptSource },
 ): Promise<PipelineResult> {
-  // If we already have raw subtitles (e.g. from previous run or cache), we just try to upgrade them
-  if (initialState?.quality === 'subtitle-raw') {
-    const enhanced = await enhanceSubtitlesForLearners(initialState.segments);
-    if (enhanced.enhanced) {
-      return {
-        segments: enhanced.segments,
-        source: 'subtitle-enhanced',
-        subtitleType: 'auto-generated',
-        aiEnhanced: true,
-      };
-    }
-    // Optimization failed or unavailable, fallback to what we already had
-    return {
-      segments: initialState.segments,
-      source: 'subtitle-raw',
-      subtitleType: 'auto-generated', // Assume auto-generated since we don't know the exact original source here
-      aiEnhanced: false,
-    };
-  }
-
-  // ─── Level 1: Fetch subtitles ─────────────────────────────────────────────
   const subtitleResult = await fetchSubtitles(sourceType, videoId, preferredLang);
+  const subtitleType = subtitleResult.source;
 
   if (subtitleResult.segments.length === 0) {
     return {
@@ -64,24 +47,23 @@ export async function runTranscriptionPipeline(
     };
   }
 
-  // ─── Level 2: AI enhancement ──────────────────────────────────────────────
-  const enhanced = await enhanceSubtitlesForLearners(subtitleResult.segments);
-
-  if (enhanced.enhanced) {
-    return {
-      segments: enhanced.segments,
-      source: 'subtitle-enhanced',
-      subtitleType: subtitleResult.source as 'manual' | 'auto-generated',
-      aiEnhanced: true,
-    };
+  if (subtitleResult.words && subtitleResult.words.length > 0) {
+    const segments = segmentWords(subtitleResult.words);
+    if (segments.length > 0) {
+      return {
+        segments,
+        source: 'subtitle-aligned',
+        subtitleType,
+        aiEnhanced: false,
+        words: subtitleResult.words,
+      };
+    }
   }
 
-  // AI unavailable — return raw subtitles
   return {
     segments: subtitleResult.segments,
     source: 'subtitle-raw',
-    subtitleType: subtitleResult.source as 'manual' | 'auto-generated',
+    subtitleType,
     aiEnhanced: false,
-    error: enhanced.error,
   };
 }

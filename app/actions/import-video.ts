@@ -78,7 +78,14 @@ export async function importVideo(
   // ── 5b. Persist transcript if available. Bilibili videos without CC can be
   // completed later via manual subtitle upload from the study page.
   if (transcriptResult.source !== 'failed' && transcriptResult.segments.length > 0) {
-    await upsertTranscript(videoId, 'en', transcriptResult.source, transcriptResult.segments);
+    await upsertTranscript(
+      videoId,
+      'en',
+      transcriptResult.source,
+      transcriptResult.segments,
+      undefined,
+      transcriptResult.words,
+    );
   }
 
   // ── 6. Redirect to study page ─────────────────────────────────────────────

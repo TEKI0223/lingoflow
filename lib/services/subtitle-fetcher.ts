@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import { YoutubeTranscript, type TranscriptResponse } from 'youtube-transcript';
-import type { TranscriptSegment } from '@/types/transcript';
+import type { TimedWord, TranscriptSegment } from '@/types/transcript';
 import type { VideoSourceType } from '@/types/video';
+import { parseJson3Words } from '@/lib/utils/word-timing';
 import {
   fetchBilibiliMeta,
   getBilibiliFetchHeaders,
@@ -12,6 +13,8 @@ export interface SubtitleFetchResult {
   segments: TranscriptSegment[];
   source: 'manual' | 'auto-generated' | 'none';
   language: string;
+  /** Per-word timings, when the track is YouTube ASR (auto-generated) captions. */
+  words?: TimedWord[];
 }
 
 /**
@@ -233,6 +236,40 @@ function createYouTubeDiagnosticFetch(diagnostics: YouTubeTranscriptDiagnostics)
       throw error;
     }
   };
+}
+
+/**
+ * Wrap a fetch so that, when the library downloads an ASR (auto-generated)
+ * caption track, the same track is also requested in json3 format, which has
+ * a start time for every word. The library still gets its usual response.
+ */
+function withAsrWordTimings(
+  baseFetch: typeof fetch,
+  holder: { words?: TimedWord[] },
+): typeof fetch {
+  return async (input, init) => {
+    const response = await baseFetch(input, init);
+    const url =
+      typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (getYouTubeFetchPhase(url) === 'caption-track' && /[?&]kind=asr\b/.test(url)) {
+      try {
+        const json3Url = new URL(url);
+        json3Url.searchParams.set('fmt', 'json3');
+        const res = await fetch(json3Url, { headers: init?.headers });
+        if (res.ok) holder.words = parseJson3Words(await res.json());
+      } catch (error) {
+        console.warn(
+          '[YouTube Subtitles] Word timings unavailable:',
+          error instanceof Error ? error.message : error,
+        );
+      }
+    }
+    return response;
+  };
+}
+
+function withWords(result: SubtitleFetchResult, words?: TimedWord[]): SubtitleFetchResult {
+  return words && words.length > 0 ? { ...result, words } : result;
 }
 
 function getSignal(
@@ -495,17 +532,25 @@ export async function fetchYouTubeSubtitles(
     requests: [],
   };
   try {
+    const timings: { words?: TimedWord[] } = {};
     const transcript = await YoutubeTranscript.fetchTranscript(videoId, {
       lang: preferredLang,
-      fetch: createYouTubeDiagnosticFetch(preferredDiagnostics),
+      fetch: withAsrWordTimings(createYouTubeDiagnosticFetch(preferredDiagnostics), timings),
     });
 
     if (transcript.length > 0) {
-      return {
-        segments: toSegments(transcript),
-        source: transcript[0].lang ? 'manual' : 'auto-generated',
-        language: preferredLang,
-      };
+      return withWords(
+        {
+          segments: toSegments(transcript),
+          source: timings.words
+            ? 'auto-generated'
+            : transcript[0].lang
+              ? 'manual'
+              : 'auto-generated',
+          language: preferredLang,
+        },
+        timings.words,
+      );
     }
   } catch (error) {
     logYouTubeTranscriptError(
@@ -524,16 +569,20 @@ export async function fetchYouTubeSubtitles(
     requests: [],
   };
   try {
+    const timings: { words?: TimedWord[] } = {};
     const transcript = await YoutubeTranscript.fetchTranscript(videoId, {
-      fetch: createYouTubeDiagnosticFetch(fallbackDiagnostics),
+      fetch: withAsrWordTimings(createYouTubeDiagnosticFetch(fallbackDiagnostics), timings),
     });
 
     if (transcript.length > 0) {
-      return {
-        segments: toSegments(transcript),
-        source: 'auto-generated',
-        language: 'en',
-      };
+      return withWords(
+        {
+          segments: toSegments(transcript),
+          source: 'auto-generated',
+          language: 'en',
+        },
+        timings.words,
+      );
     }
   } catch (error) {
     logYouTubeTranscriptError(

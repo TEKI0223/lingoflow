@@ -27,11 +27,8 @@ export async function POST(request: Request) {
     // Check Database Cache first
     const cached = await getTranscriptByVideoExtId(videoId, preferredLang);
 
-    // If the cache has best quality, return immediately
-    if (
-      cached &&
-      (cached.quality === 'subtitle-enhanced' || cached.quality === 'audio-transcribed')
-    ) {
+    // Anything better than raw cues is final: return it as is.
+    if (cached && cached.quality !== 'subtitle-raw') {
       return NextResponse.json(
         {
           videoId,
@@ -48,13 +45,9 @@ export async function POST(request: Request) {
       );
     }
 
-    // Run the pipeline (passing initial state if we had a lower-quality cache)
-    const result = await runTranscriptionPipeline(
-      parsed.source,
-      videoId,
-      preferredLang,
-      cached ? { segments: cached.segments, quality: cached.quality } : undefined,
-    );
+    // Fetch (again) — this upgrades raw cues to word-timed segments when the
+    // track has per-word timings.
+    const result = await runTranscriptionPipeline(parsed.source, videoId, preferredLang);
 
     // Upsert into DB if pipeline yielded results
     if (result.source !== 'failed' && result.segments.length > 0) {
@@ -65,6 +58,7 @@ export async function POST(request: Request) {
         result.source,
         result.segments,
         cached?.transcriptId,
+        result.words,
       ).catch((err) => console.error('[Video Import] Failed to upsert transcript:', err));
     }
 

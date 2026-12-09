@@ -25,13 +25,27 @@ import {
   convertTranscriptToMarkdownWithHighlights,
   type ExportMetadata,
 } from '@/lib/utils/markdown';
-import { saveEnhancedTranscript } from '@/lib/api/transcripts';
+import {
+  ResegmentRequestError,
+  resegmentTranscript,
+  saveEnhancedTranscript,
+} from '@/lib/api/transcripts';
 import { getInstantLookupPrompt } from '@/lib/ai/prompts';
 import type { TranscriptSegment, CcSelection, DragState } from '@/types/transcript';
 import type { TranscriptSource } from '@/lib/pipeline/transcription-pipeline';
 import type { VideoMeta } from '@/lib/utils/video-meta';
 import type { VocabularyExplanation } from '@/lib/ai/services';
-import { Eye, EyeOff, Sparkles, CheckCircle2, TriangleAlert, Wand2, X } from 'lucide-react';
+import {
+  Eye,
+  EyeOff,
+  Loader2,
+  Scissors,
+  Sparkles,
+  CheckCircle2,
+  TriangleAlert,
+  Wand2,
+  X,
+} from 'lucide-react';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 export interface StudyRoomProps {
@@ -226,6 +240,8 @@ export function StudyRoom({
 
   // Enhancement modal
   const [showEnhanceModal, setShowEnhanceModal] = useState(false);
+  const [isResegmenting, setIsResegmenting] = useState(false);
+  const canResegment = /(?:youtube\.com|youtu\.be)\//.test(videoUrl);
 
   // Vocabulary review (shared hook)
   const {
@@ -687,6 +703,27 @@ export function StudyRoom({
     showFeedback({ tone: 'success', text: t('enhanceSaveSuccess') });
   };
 
+  // ── Re-cut subtitles from YouTube word timings ────────────────────────────
+  const handleResegment = async () => {
+    if (isResegmenting || !window.confirm(t('resegmentConfirm'))) return;
+    setIsResegmenting(true);
+    try {
+      const result = await resegmentTranscript(videoId);
+      // Unsaved selections point at old positions; saved ones were moved on the server.
+      localStorage.removeItem(`cc-selections-${videoId}`);
+      showFeedback({
+        tone: 'success',
+        text: t('resegmentSuccess', { from: result.previousCount, to: result.segments.length }),
+      });
+      // Reload so every mode picks up the new segments and moved selections.
+      window.setTimeout(() => window.location.reload(), 1200);
+    } catch (error) {
+      const noWords = error instanceof ResegmentRequestError && error.code === 'no_word_timings';
+      showFeedback({ tone: 'error', text: t(noWords ? 'resegmentNoWords' : 'resegmentFailed') });
+      setIsResegmenting(false);
+    }
+  };
+
   const handleSubtitleUploaded = (segments: TranscriptSegment[]) => {
     setLiveSegments(segments);
     rawSegmentsRef.current = segments;
@@ -741,6 +778,23 @@ export function StudyRoom({
                   <Wand2 className="h-3.5 w-3.5" />
                   {t('enhanceSubtitles')}
                 </Button>
+                {canResegment && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleResegment}
+                    disabled={isResegmenting}
+                    title={t('resegmentHint')}
+                    className="h-8 gap-1.5 text-xs text-sky-600 hover:text-sky-700 hover:bg-sky-50 dark:hover:bg-sky-500/10 border-sky-200 dark:border-sky-500/30"
+                  >
+                    {isResegmenting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Scissors className="h-3.5 w-3.5" />
+                    )}
+                    {t('resegment')}
+                  </Button>
+                )}
               </>
             )}
 

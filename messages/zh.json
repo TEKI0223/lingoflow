@@ -215,7 +215,13 @@
     "fillHintReveal": "显示原文",
     "fillCheck": "核对",
     "fillRetry": "重试",
-    "fillHintLabel": "提示"
+    "fillHintLabel": "提示",
+    "resegment": "重新断句",
+    "resegmentHint": "用 YouTube 的逐词时间重新断句：不用 AI，时间轴精确到词",
+    "resegmentConfirm": "用 YouTube 的逐词时间重新断句？\n\n会替换当前字幕（包括 AI 润色过的文本）。已保存的选词和查询会自动迁移到新位置。",
+    "resegmentSuccess": "已重新断句：{from} 条 → {to} 句，正在刷新…",
+    "resegmentFailed": "重新断句失败，请稍后再试。",
+    "resegmentNoWords": "这个视频没有 YouTube 自动字幕的逐词时间（可能用的是人工字幕，本身已经按句分好），无法重新断句。"
   },
   "video": {
     "back": "返回",
@@ -248,6 +254,7 @@
     "clearSelectionConfirmBody": "这会从当前选择中移除 {count} 个单词。",
     "sourceEnhanced": "AI 增强",
     "sourceRaw": "原始字幕",
+    "sourceAligned": "逐词断句",
     "sourceAudio": "AI 转录",
     "sourceFailed": "加载失败",
     "uploadTitle": "上传字幕继续学习",

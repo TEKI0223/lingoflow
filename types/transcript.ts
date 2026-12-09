@@ -24,6 +24,16 @@ export interface TranscriptSegment {
   text: string;
 }
 
+/** One spoken word with its own timing (seconds), from YouTube's ASR track. */
+export interface TimedWord {
+  text: string;
+  start: number;
+  end: number;
+}
+
+/** Compact storage form of a TimedWord: [text, startMs, endMs]. */
+export type StoredWord = [string, number, number];
+
 export type TranscriptStatus = 'pending' | 'processing' | 'completed' | 'failed';
 
 export interface Transcript {

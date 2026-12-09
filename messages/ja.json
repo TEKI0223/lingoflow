@@ -215,7 +215,13 @@
     "fillHintReveal": "答え表示",
     "fillCheck": "確認",
     "fillRetry": "やり直し",
-    "fillHintLabel": "ヒント"
+    "fillHintLabel": "ヒント",
+    "resegment": "文に区切り直す",
+    "resegmentHint": "YouTube の単語ごとのタイミングで字幕を文に区切り直します（AI なし、単語単位の正確なタイミング）",
+    "resegmentConfirm": "YouTube の単語ごとのタイミングで字幕を区切り直しますか？\n\n現在の字幕（AI で改善したテキストを含む）は置き換えられます。保存済みの選択と検索結果は新しい位置に移動します。",
+    "resegmentSuccess": "区切り直しました：{from} 件 → {to} 文。再読み込みしています…",
+    "resegmentFailed": "字幕を区切り直せませんでした。しばらくしてからもう一度お試しください。",
+    "resegmentNoWords": "この動画には自動字幕の単語タイミングがありません（手動字幕の場合はすでに文ごとに分かれています）。"
   },
   "video": {
     "back": "戻る",
@@ -248,6 +254,7 @@
     "clearSelectionConfirmBody": "現在の選択から {count} 個の単語を削除します。",
     "sourceEnhanced": "AI強化",
     "sourceRaw": "原字幕",
+    "sourceAligned": "単語タイミング",
     "sourceAudio": "AI文字起こし",
     "sourceFailed": "読み込み失敗",
     "uploadTitle": "字幕をアップロードして続行",
