@@ -27,7 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { DEFAULT_MODEL_ID, MODEL_OPTIONS } from '@/lib/ai/client';
+import { DEFAULT_MODEL_ID, MODEL_OPTIONS } from '@/lib/ai/models';
 import { copyTextToClipboard } from '@/lib/utils/clipboard';
 import type { TranscriptSegment } from '@/types/transcript';
 

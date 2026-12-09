@@ -8,7 +8,7 @@ function getErrorMessage(error: unknown): string {
 
 export async function POST(request: Request) {
   try {
-    const { text, wordsToExplain, locale = 'zh' } = await request.json();
+    const { text, wordsToExplain, locale = 'zh', modelId } = await request.json();
 
     if (!text || typeof text !== 'string') {
       return NextResponse.json({ error: 'Text content is required' }, { status: 400 });
@@ -21,7 +21,12 @@ export async function POST(request: Request) {
       );
     }
 
-    const definitions = await explainTextVocabulary(text, wordsToExplain, locale);
+    const definitions = await explainTextVocabulary(
+      text,
+      wordsToExplain,
+      locale,
+      typeof modelId === 'string' ? modelId : undefined,
+    );
     return NextResponse.json({ definitions });
   } catch (error) {
     const message = getErrorMessage(error);

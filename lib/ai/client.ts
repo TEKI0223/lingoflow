@@ -1,55 +1,11 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import OpenAI from 'openai';
 
-// ── Model catalog ─────────────────────────────────────────────────────────
+import { runClaudeCli } from './claude-cli';
+import { resolveModel } from './models';
 
-export type AIProvider = 'gemini' | 'openai' | 'deepseek';
-
-export interface ModelOption {
-  id: string; // unique key, e.g. "gemini-2.0-flash" or "gpt-5-mini"
-  provider: AIProvider;
-  model: string; // the provider-side model id
-  label: string;
-  hint?: string;
-}
-
-export const MODEL_OPTIONS: ModelOption[] = [
-  {
-    id: 'gemini-2.0-flash',
-    provider: 'gemini',
-    model: 'gemini-2.0-flash',
-    label: 'Gemini 2.0 Flash',
-    hint: 'Cheapest, recommended',
-  },
-  {
-    id: 'gpt-4o',
-    provider: 'openai',
-    model: 'gpt-4o',
-    label: 'OpenAI GPT-4o',
-    hint: 'No reasoning overhead, ~$0.05/video',
-  },
-  {
-    id: 'gpt-5-mini',
-    provider: 'openai',
-    model: 'gpt-5-mini',
-    label: 'OpenAI GPT-5 mini',
-    hint: 'Minimal reasoning, ~$0.02/video',
-  },
-  {
-    id: 'deepseek-v4-flash',
-    provider: 'deepseek',
-    model: 'deepseek-v4-flash',
-    label: 'DeepSeek V4-flash',
-    hint: 'Thinking disabled, ~$0.002/video',
-  },
-];
-
-export const DEFAULT_MODEL_ID = 'gemini-2.0-flash';
-
-export function resolveModel(id: string | undefined | null): ModelOption {
-  const found = id ? MODEL_OPTIONS.find((m) => m.id === id) : null;
-  return found ?? MODEL_OPTIONS.find((m) => m.id === DEFAULT_MODEL_ID)!;
-}
+export { DEFAULT_MODEL_ID, MODEL_OPTIONS, resolveModel } from './models';
+export type { AIProvider, ModelOption } from './models';
 
 // ── Provider clients (lazy) ───────────────────────────────────────────────
 
@@ -110,6 +66,11 @@ export async function generateAIText(
   const { provider, model } = resolveModel(options.modelId);
   const promptText = Array.isArray(prompt) ? prompt.join('\n') : prompt;
 
+  if (provider === 'claude-cli') {
+    const result = await runClaudeCli({ prompt: promptText, model, effort: 'low' });
+    return result.text;
+  }
+
   if (provider === 'gemini') {
     const client = getGeminiClient();
     const m = client.getGenerativeModel({ model });
@@ -142,6 +103,63 @@ export async function generateAIText(
 
   const response = await client.chat.completions.create(params);
   return response.choices[0]?.message?.content ?? '';
+}
+
+// ── Structured (JSON) generation ──────────────────────────────────────────
+
+export interface GenerateJsonOptions extends GenerateOptions {
+  /** JSON Schema describing the expected object. */
+  schema: Record<string, unknown>;
+  systemPrompt?: string;
+}
+
+export interface GenerateJsonResult<T> {
+  data: T;
+  /** Model name as reported by the provider when known, else the catalog model id. */
+  model: string;
+}
+
+function stripJsonFences(text: string): string {
+  return text
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+}
+
+/**
+ * Asks the model for a JSON object matching `schema`. The Claude CLI validates
+ * against the schema itself; other providers get the schema in the prompt and
+ * their reply is parsed leniently.
+ */
+export async function generateAIJson<T>(
+  prompt: string,
+  options: GenerateJsonOptions,
+): Promise<GenerateJsonResult<T>> {
+  const resolved = resolveModel(options.modelId);
+
+  if (resolved.provider === 'claude-cli') {
+    const result = await runClaudeCli({
+      prompt,
+      model: resolved.model,
+      systemPrompt: options.systemPrompt,
+      effort: 'low',
+      jsonSchema: options.schema,
+      timeoutMs: 90_000,
+    });
+    const data = (result.structured ?? JSON.parse(stripJsonFences(result.text))) as T;
+    return { data, model: result.model ?? resolved.id };
+  }
+
+  const fullPrompt = [
+    options.systemPrompt ?? '',
+    prompt,
+    'Return ONLY a raw JSON object (no Markdown fences, no extra text) matching this JSON Schema:',
+    JSON.stringify(options.schema),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+  const text = await generateAIText(fullPrompt, { modelId: resolved.id });
+  return { data: JSON.parse(stripJsonFences(text)) as T, model: resolved.id };
 }
 
 // ── Back-compat shim (used by callers that still want a Gemini model) ────

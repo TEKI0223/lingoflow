@@ -1,5 +1,5 @@
 import type { TranscriptSegment } from '@/types/transcript';
-import { generateAIText, getGemini2_0FlashModel } from './client';
+import { generateAIText } from './client';
 import { getEnhancementPrompt, getExplainDictationPrompt } from './prompts';
 
 export interface EnhancementResult {
@@ -233,30 +233,18 @@ export async function explainTextVocabulary(
   text: string,
   wordsToExplain: string[],
   locale: string = 'zh',
+  modelId?: string,
 ): Promise<Record<string, VocabularyExplanation>> {
   if (!text || wordsToExplain.length === 0) return {};
 
   try {
-    if (!process.env.GEMINI_API_KEY) {
-      console.warn('[AI Service: Explain] Skipping explanation because GEMINI_API_KEY is not set.');
-      return {};
-    }
-
     const promptTemplate = getExplainDictationPrompt(locale);
     const prompt = promptTemplate
       .replace('{{text}}', text)
       .replace('{{words}}', JSON.stringify(wordsToExplain, null, 2));
 
-    const model = getGemini2_0FlashModel();
-    const result = await model.generateContent(prompt);
-
-    const responseText = result.response.text();
-    const cleanJsonStr = responseText
-      .replace(/^```(?:json)?\s*/i, '')
-      .replace(/\s*```$/i, '')
-      .trim();
-
-    return JSON.parse(cleanJsonStr);
+    const responseText = await generateAIText(prompt, { modelId });
+    return JSON.parse(stripJsonFences(responseText));
   } catch (error) {
     console.error('[AI Service: Explain] Failed:', error);
     return {};
