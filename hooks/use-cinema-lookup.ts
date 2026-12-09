@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_MODEL_ID, MODEL_OPTIONS } from '@/lib/ai/models';
 import { editLookup, removeLookup, requestLookup } from '@/lib/api/lookups';
+import { onLookupsChange } from '@/lib/dictionary/events';
 import {
   buildSelectionText,
   attachTokenText,
@@ -158,6 +159,20 @@ export function useCinemaLookup({
       window.removeEventListener('pointercancel', stopDrag);
     };
   }, []);
+
+  // Edits and deletes made elsewhere (the pocket dictionary) update the subtitles too.
+  useEffect(
+    () =>
+      onLookupsChange((change) => {
+        if (change.type === 'updated') {
+          setLookups((prev) => prev.map((l) => (l.id === change.lookup.id ? change.lookup : l)));
+        } else if (change.type === 'deleted') {
+          setLookups((prev) => prev.filter((l) => l.id !== change.id));
+          setActiveLookupId((id) => (id === change.id ? null : id));
+        }
+      }),
+    [],
+  );
 
   const onWordPointerDown = useCallback(
     (pos: TokenPosition, mods: WordPointerModifiers) => {

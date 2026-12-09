@@ -318,5 +318,46 @@
       "phrasal_verb": "Phrasal verb",
       "idiom": "Idiom"
     }
+  },
+  "dictionary": {
+    "title": "Pocket dictionary",
+    "tab": "Dictionary",
+    "open": "Open pocket dictionary (D)",
+    "minimize": "Tuck to the right",
+    "shortcutHint": "D open/close · Esc tuck away",
+    "entriesCount": "{count, plural, one {# entry} other {# entries}}",
+    "searchPlaceholder": "Search headwords, forms, or meanings",
+    "clearSearch": "Clear search",
+    "groups": {
+      "recent": "Recent",
+      "alpha": "A–Z",
+      "video": "By video"
+    },
+    "recent": {
+      "today": "Today",
+      "week": "Last 7 days",
+      "month": "Last 30 days",
+      "earlier": "Earlier"
+    },
+    "untitledVideo": "Untitled video",
+    "thisVideo": "This video",
+    "emptyTitle": "No lookups yet",
+    "emptyBody": "Select a word or phrase in the subtitles in cinema mode and look it up. Every lookup is collected here.",
+    "noResults": "Nothing matches “{query}”",
+    "loadFailed": "Couldn't load the dictionary",
+    "retry": "Try again",
+    "selectHint": "Pick an entry to see its details",
+    "back": "Back to list",
+    "forms": "Forms",
+    "seenAs": "Seen as",
+    "occurrences": "{count, plural, one {Looked up once} other {Looked up # times}}",
+    "videosCount": "in {count} videos",
+    "containedIn": "Appears in these expressions",
+    "parts": "Made of",
+    "jump": "Play from here",
+    "seenBefore": "{count, plural, one {Looked up once before} other {Looked up # times before}}",
+    "seenBeforeOther": "{count, plural, one {Also looked up once elsewhere} other {Also looked up # times elsewhere}}",
+    "latestFrom": "Last time: {source} {time}",
+    "viewInDictionary": "View in dictionary"
   }
 }

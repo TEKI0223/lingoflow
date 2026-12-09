@@ -35,3 +35,10 @@ export interface LookupEditPayload {
   explanation?: string;
   usageNote?: string | null;
 }
+
+/** A lookup listed in the pocket dictionary, with the video it came from. */
+export interface DictionaryLookup extends WordLookup {
+  /** The video's external id (route id), e.g. a YouTube id. */
+  videoExtId: string;
+  videoTitle: string | null;
+}

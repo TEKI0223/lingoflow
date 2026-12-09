@@ -7,6 +7,7 @@ import type { LookupResult } from '@/lib/ai/lookup';
 import type { SelectedToken } from '@/lib/utils/subtitle-tokens';
 import {
   LOOKUP_KINDS,
+  type DictionaryLookup,
   type LookupEditPayload,
   type LookupKind,
   type WordLookup,
@@ -179,6 +180,28 @@ export async function listLookupsForVideo(videoExtId: string): Promise<WordLooku
     return [];
   }
   return (data as LookupRow[]).map(toWordLookup);
+}
+
+/** Every lookup the user has made, across all videos, newest first (pocket dictionary). */
+export async function listAllLookups(): Promise<DictionaryLookup[]> {
+  const { db, userId } = await requireAccess();
+  const { data, error } = await db
+    .from('user_lookups')
+    .select(`${LOOKUP_COLUMNS}, videos(video_ext_id, title)`)
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+
+  if (error) throw new Error(`Failed to list lookups: ${error.message}`);
+  type Row = LookupRow & {
+    videos: { video_ext_id: string; title: string | null } | null;
+  };
+  return (data as unknown as Row[])
+    .filter((row) => row.videos)
+    .map((row) => ({
+      ...toWordLookup(row),
+      videoExtId: row.videos!.video_ext_id,
+      videoTitle: row.videos!.title,
+    }));
 }
 
 export async function createLookup(params: {

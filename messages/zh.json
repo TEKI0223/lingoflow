@@ -318,5 +318,46 @@
       "phrasal_verb": "短语动词",
       "idiom": "习语"
     }
+  },
+  "dictionary": {
+    "title": "随手词典",
+    "tab": "词典",
+    "open": "打开随手词典（D）",
+    "minimize": "收起到右侧",
+    "shortcutHint": "D 打开/收起 · Esc 收起",
+    "entriesCount": "{count} 个词条",
+    "searchPlaceholder": "搜索原形、词形或释义",
+    "clearSearch": "清除搜索",
+    "groups": {
+      "recent": "最近",
+      "alpha": "A–Z",
+      "video": "按视频"
+    },
+    "recent": {
+      "today": "今天",
+      "week": "最近 7 天",
+      "month": "最近 30 天",
+      "earlier": "更早"
+    },
+    "untitledVideo": "未命名视频",
+    "thisVideo": "本视频",
+    "emptyTitle": "还没有查过的词",
+    "emptyBody": "在剧场模式里选中字幕中的词或短语并查询，结果会自动收进这里。",
+    "noResults": "没有找到“{query}”",
+    "loadFailed": "词典加载失败",
+    "retry": "重试",
+    "selectHint": "从左侧选择一个词条查看详情",
+    "back": "返回列表",
+    "forms": "词形",
+    "seenAs": "遇到的形式",
+    "occurrences": "查过 {count} 次",
+    "videosCount": "来自 {count} 个视频",
+    "containedIn": "出现在这些表达里",
+    "parts": "组成部分",
+    "jump": "跳到这里播放",
+    "seenBefore": "之前查过 {count} 次",
+    "seenBeforeOther": "另外还查过 {count} 次",
+    "latestFrom": "最近一次：{source} {time}",
+    "viewInDictionary": "在词典中查看"
   }
 }

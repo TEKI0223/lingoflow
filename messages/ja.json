@@ -318,5 +318,46 @@
       "phrasal_verb": "句動詞",
       "idiom": "イディオム"
     }
+  },
+  "dictionary": {
+    "title": "ポケット辞書",
+    "tab": "辞書",
+    "open": "ポケット辞書を開く（D）",
+    "minimize": "右端にしまう",
+    "shortcutHint": "D 開く/閉じる · Esc しまう",
+    "entriesCount": "{count} 語",
+    "searchPlaceholder": "見出し語・語形・意味で検索",
+    "clearSearch": "検索をクリア",
+    "groups": {
+      "recent": "最近",
+      "alpha": "A–Z",
+      "video": "動画別"
+    },
+    "recent": {
+      "today": "今日",
+      "week": "過去 7 日",
+      "month": "過去 30 日",
+      "earlier": "それ以前"
+    },
+    "untitledVideo": "無題の動画",
+    "thisVideo": "この動画",
+    "emptyTitle": "まだ調べた語はありません",
+    "emptyBody": "シネマモードで字幕の単語やフレーズを選んで調べると、結果がここに集まります。",
+    "noResults": "「{query}」に一致する語はありません",
+    "loadFailed": "辞書を読み込めませんでした",
+    "retry": "再試行",
+    "selectHint": "左の一覧から語を選ぶと詳細が表示されます",
+    "back": "一覧に戻る",
+    "forms": "語形",
+    "seenAs": "出会った形",
+    "occurrences": "{count} 回調べた",
+    "videosCount": "{count} 本の動画",
+    "containedIn": "この語を含む表現",
+    "parts": "構成語",
+    "jump": "ここから再生",
+    "seenBefore": "以前に {count} 回調べました",
+    "seenBeforeOther": "ほかに {count} 回調べています",
+    "latestFrom": "前回：{source} {time}",
+    "viewInDictionary": "辞書で見る"
   }
 }

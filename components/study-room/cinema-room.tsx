@@ -16,6 +16,8 @@ import { ThemeSwitcher } from '@/components/layout/theme-switcher';
 import { VideoSessionHeader } from './video-session-header';
 import { CinemaSubtitleLine } from './cinema-subtitle-line';
 import { LookupCard } from './lookup-card';
+import { PriorLookupHint } from '@/components/dictionary/prior-lookup-hint';
+import { usePocketDictionary } from '@/components/dictionary/dictionary-provider';
 import type { WordLookup } from '@/types/lookup';
 import type { TranscriptSegment } from '@/types/transcript';
 
@@ -26,6 +28,8 @@ interface CinemaRoomProps {
   segments: TranscriptSegment[];
   initialLookups?: WordLookup[];
   transcriptError?: string;
+  /** Seconds to start playback at (?t=…, e.g. a jump from the pocket dictionary). */
+  startTime?: number;
 }
 
 type FeedbackState = {
@@ -62,6 +66,7 @@ export function CinemaRoom({
   segments: initialSegments,
   initialLookups = [],
   transcriptError,
+  startTime,
 }: CinemaRoomProps) {
   const t = useTranslations('studyRoom');
   const locale = useLocale();
@@ -85,6 +90,29 @@ export function CinemaRoom({
     playerState: player.playerState,
     seekTo: player.seekTo,
   });
+  // A ?t= start time wins over the restored progress (this effect runs after it).
+  const startAppliedRef = useRef(false);
+  useEffect(() => {
+    if (!player.isReady || startTime === undefined || startAppliedRef.current) return;
+    startAppliedRef.current = true;
+    player.seekTo(startTime);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('t');
+    window.history.replaceState(window.history.state, '', url);
+  }, [player, startTime]);
+
+  // Pocket dictionary jumps within this video seek here instead of reloading the page.
+  const dictionary = usePocketDictionary();
+  const seekRef = useRef(player.seekTo);
+  useEffect(() => {
+    seekRef.current = player.seekTo;
+  }, [player.seekTo]);
+  const registerPlayer = dictionary?.registerPlayer;
+  useEffect(
+    () => registerPlayer?.({ videoExtId: videoId, seek: (time) => seekRef.current(time) }),
+    [registerPlayer, videoId],
+  );
+
   const { activeSegmentIndex } = useTranscriptSync(liveSegments, player.currentTime);
   const lookup = useCinemaLookup({
     videoId,
@@ -282,6 +310,13 @@ export function CinemaRoom({
               <div className="pointer-events-none absolute inset-x-0 bottom-5 z-20 flex justify-center px-4 sm:bottom-7 sm:px-8">
                 {subtitleRows.length > 0 ? (
                   <div className="flex w-full flex-col items-center gap-2">
+                    {lookup.isOpen && (
+                      <PriorLookupHint
+                        selectionText={lookup.selectionText}
+                        activeLookup={lookup.activeLookup}
+                        videoExtId={videoId}
+                      />
+                    )}
                     {lookup.isOpen && (
                       <LookupCard
                         selectionText={lookup.selectionText}

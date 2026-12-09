@@ -1,5 +1,6 @@
+import { emitLookupsChange } from '@/lib/dictionary/events';
 import type { TokenPosition } from '@/lib/utils/subtitle-tokens';
-import type { LookupEditPayload, WordLookup } from '@/types/lookup';
+import type { DictionaryLookup, LookupEditPayload, WordLookup } from '@/types/lookup';
 
 async function readJson<T>(res: Response, fallback: string): Promise<T> {
   const data = await res.json().catch(() => ({}));
@@ -19,6 +20,7 @@ export async function requestLookup(params: {
     body: JSON.stringify(params),
   });
   const data = await readJson<{ lookup: WordLookup }>(res, 'Lookup failed');
+  emitLookupsChange({ type: 'created', lookup: data.lookup, videoExtId: params.videoId });
   return data.lookup;
 }
 
@@ -35,10 +37,19 @@ export async function editLookup(id: string, payload: LookupEditPayload): Promis
     body: JSON.stringify(payload),
   });
   const data = await readJson<{ lookup: WordLookup }>(res, 'Failed to save changes');
+  emitLookupsChange({ type: 'updated', lookup: data.lookup });
   return data.lookup;
 }
 
 export async function removeLookup(id: string): Promise<void> {
   const res = await fetch(`/api/lookups/${encodeURIComponent(id)}`, { method: 'DELETE' });
   await readJson(res, 'Failed to delete lookup');
+  emitLookupsChange({ type: 'deleted', id });
+}
+
+/** Every saved lookup across all videos (pocket dictionary). */
+export async function fetchAllLookups(): Promise<DictionaryLookup[]> {
+  const res = await fetch('/api/lookups');
+  const data = await readJson<{ lookups: DictionaryLookup[] }>(res, 'Failed to load lookups');
+  return data.lookups;
 }
