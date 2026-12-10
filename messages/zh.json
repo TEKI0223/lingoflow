@@ -93,7 +93,8 @@
     "watchMode": "看视频",
     "layoutLabel": "布局",
     "layoutTheater": "剧场",
-    "layoutList": "字幕列表"
+    "layoutList": "字幕列表",
+    "browsingLine": "{time} · ↑/↓ 翻行 · E 改这一行 · 空格回到播放位置"
   },
   "transcript": {
     "loading": "正在转录...",
@@ -172,7 +173,10 @@
       "idiom": "习语"
     },
     "editSubtitle": "改字幕",
-    "editSubtitleHint": "修改这一行字幕的文字"
+    "editSubtitleHint": "修改这一行字幕的文字",
+    "replaceHint": "把选中的词改成（改的是字幕原文）· Enter 保存 · Esc 取消",
+    "replaceEmpty": "留空 = 删掉这些词",
+    "editWholeLine": "改整行"
   },
   "dictionary": {
     "title": "随手词典",

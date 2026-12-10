@@ -93,7 +93,8 @@
     "watchMode": "視聴",
     "layoutLabel": "レイアウト",
     "layoutTheater": "シアター",
-    "layoutList": "字幕リスト"
+    "layoutList": "字幕リスト",
+    "browsingLine": "{time} · ↑/↓ で移動 · E でこの行を修正 · スペースで再生位置へ"
   },
   "transcript": {
     "loading": "文字起こし中...",
@@ -172,7 +173,10 @@
       "idiom": "イディオム"
     },
     "editSubtitle": "字幕を修正",
-    "editSubtitleHint": "この行の字幕の文字を修正します"
+    "editSubtitleHint": "この行の字幕の文字を修正します",
+    "replaceHint": "選んだ語をこう直す（字幕そのものを修正）· Enter で保存 · Esc でキャンセル",
+    "replaceEmpty": "空欄にするとこの語を削除",
+    "editWholeLine": "行全体を修正"
   },
   "dictionary": {
     "title": "ポケット辞書",

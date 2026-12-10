@@ -84,3 +84,44 @@ export function migrateLineTokens(
   }
   return out.some((tok) => tok.s === segmentIndex) ? out : null;
 }
+
+const LEADING_PUNCTUATION = /^[^\p{L}\p{N}]+/u;
+const TRAILING_PUNCTUATION = /[^\p{L}\p{N}]+$/u;
+
+/** Outer punctuation of words `from`..`to` of a line, and the text between it. */
+function splitSelectedWords(text: string, from: number, to: number) {
+  const words = getWordTokens(text).slice(from, to + 1);
+  const joined = words.join(' ');
+  const lead = joined.match(LEADING_PUNCTUATION)?.[0] ?? '';
+  const rest = joined.slice(lead.length);
+  const trail = rest.match(TRAILING_PUNCTUATION)?.[0] ?? '';
+  return { lead, inner: rest.slice(0, rest.length - trail.length), trail };
+}
+
+/**
+ * Words `from`..`to` of a subtitle line as text to edit, without the punctuation around them
+ * ("Monday," → "Monday"), so typing a replacement keeps the line's punctuation.
+ */
+export function selectedWordsText(text: string, from: number, to: number): string {
+  return splitSelectedWords(text, from, to).inner;
+}
+
+/**
+ * The line with words `from`..`to` replaced by `replacement`, keeping the punctuation around
+ * them. An empty replacement deletes the words, punctuation included.
+ */
+export function replaceLineWords(
+  text: string,
+  from: number,
+  to: number,
+  replacement: string,
+): { text: string; wordCount: number } {
+  const words = getWordTokens(text);
+  const middle = cleanLineText(replacement);
+  const { lead, trail } = splitSelectedWords(text, from, to);
+  const inserted = middle ? `${lead}${middle}${trail}` : '';
+  const next = cleanLineText(
+    [...words.slice(0, from), inserted, ...words.slice(to + 1)].filter(Boolean).join(' '),
+  );
+  return { text: next, wordCount: getWordTokens(inserted).length };
+}

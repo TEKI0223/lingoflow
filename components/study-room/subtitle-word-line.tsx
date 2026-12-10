@@ -12,6 +12,8 @@ interface SubtitleWordLineProps {
   variant?: 'overlay' | 'list';
   segmentIndex: number;
   isActive: boolean;
+  /** Outlined: the line ↑/↓ moved to while paused (theater). */
+  marked?: boolean;
   selectionKeys: Set<string>;
   activeKeys: Set<string>;
   lookupByPosition: Map<string, WordLookup>;
@@ -42,6 +44,7 @@ export const SubtitleWordLine = memo(function SubtitleWordLine({
   variant = 'overlay',
   segmentIndex,
   isActive,
+  marked = false,
   selectionKeys,
   activeKeys,
   lookupByPosition,
@@ -57,6 +60,7 @@ export const SubtitleWordLine = memo(function SubtitleWordLine({
         'select-none leading-relaxed',
         style.line,
         isActive ? style.active : style.inactive,
+        marked && 'ring-2 ring-indigo-300/80',
       )}
     >
       {splitSegmentTokens(text).map((token, i) => {

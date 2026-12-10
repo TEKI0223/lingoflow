@@ -1,6 +1,12 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alignLineWords, cleanLineText, migrateLineTokens } from '@/lib/utils/line-edit';
+import {
+  alignLineWords,
+  cleanLineText,
+  migrateLineTokens,
+  replaceLineWords,
+  selectedWordsText,
+} from '@/lib/utils/line-edit';
 
 describe('cleanLineText', () => {
   test('collapses whitespace and trims', () => {
@@ -98,5 +104,47 @@ describe('migrateLineTokens', () => {
 
   test('returns null when every selected word on the line was removed', () => {
     assert.equal(migrateLineTokens([tok(0, 1, 'um')], 0, 'so um yes', 'so yes'), null);
+  });
+});
+
+describe('selectedWordsText', () => {
+  test('drops the punctuation around the selected words', () => {
+    assert.equal(selectedWordsText('Effectively their Monday, our driver', 2, 2), 'Monday');
+    assert.equal(selectedWordsText('he said "hello there." and left', 2, 3), 'hello there');
+  });
+
+  test('keeps punctuation inside the selection', () => {
+    assert.equal(selectedWordsText('first, second, third', 0, 1), 'first, second');
+  });
+});
+
+describe('replaceLineWords', () => {
+  test('replaces one word and keeps its punctuation', () => {
+    assert.deepEqual(replaceLineWords('their Monday, our driver', 1, 1, 'Tuesday'), {
+      text: 'their Tuesday, our driver',
+      wordCount: 1,
+    });
+  });
+
+  test('replaces a phrase with a different number of words', () => {
+    assert.deepEqual(replaceLineWords('about five quin tilions of them', 2, 3, 'quintillions'), {
+      text: 'about five quintillions of them',
+      wordCount: 1,
+    });
+    assert.deepEqual(replaceLineWords('we gonna go', 1, 1, 'are going to'), {
+      text: 'we are going to go',
+      wordCount: 3,
+    });
+  });
+
+  test('keeps quotes and the full stop around a phrase', () => {
+    assert.equal(
+      replaceLineWords('he said "hello there." and left', 2, 3, 'hi').text,
+      'he said "hi." and left',
+    );
+  });
+
+  test('an empty replacement deletes the words with their punctuation', () => {
+    assert.deepEqual(replaceLineWords('so um, yes', 1, 1, '  '), { text: 'so yes', wordCount: 0 });
   });
 });

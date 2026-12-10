@@ -5,7 +5,8 @@ import { useTranslations } from 'next-intl';
 import { Captions, Loader2, Pencil, Search, TextSelect, Trash2, Undo2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatTime } from '@/lib/utils/format';
-import { MODEL_OPTIONS } from '@/lib/ai/models';
+import { SubtitleWordReplace } from './subtitle-word-replace';
+import { LookupSelectionPanel } from './lookup-selection-panel';
 import {
   LOOKUP_KINDS,
   type LookupEditPayload,
@@ -38,6 +39,8 @@ interface LookupCardProps {
   onUndoCorrection: () => Promise<void>;
   /** Opens the editor for the subtitle line the lookup is on. */
   onEditSubtitle: () => void;
+  /** Set when the selection is one run of words on one line: replace just those words. */
+  wordEdit: { initial: string; onSave: (replacement: string) => Promise<void> } | null;
 }
 
 const fieldClass =
@@ -66,9 +69,15 @@ export function LookupCard({
   onRequeryAdjust,
   onUndoCorrection,
   onEditSubtitle,
+  wordEdit,
 }: LookupCardProps) {
   const t = useTranslations('lookup');
   const [editing, setEditing] = useState(false);
+  // Typing what the selected subtitle words should be: for which selection it was opened, so a
+  // different selection or lookup closes it.
+  const selectionKey = `${lookup?.id ?? ''}|${selectionText}`;
+  const [replacingKey, setReplacingKey] = useState<string | null>(null);
+  const replacing = replacingKey === selectionKey;
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -86,6 +95,8 @@ export function LookupCard({
     setConfirmDelete(false);
     setLocalError(null);
   }, [lookup?.id]);
+
+  const editSubtitle = () => (wordEdit ? setReplacingKey(selectionKey) : onEditSubtitle());
 
   const startEdit = () => {
     if (!lookup) return;
@@ -192,59 +203,34 @@ export function LookupCard({
         </button>
       </div>
 
+      {replacing && wordEdit && (
+        <SubtitleWordReplace
+          key={wordEdit.initial}
+          initial={wordEdit.initial}
+          onSave={async (replacement) => {
+            await wordEdit.onSave(replacement);
+            setReplacingKey(null);
+          }}
+          onCancel={() => setReplacingKey(null)}
+          onEditLine={onEditSubtitle}
+        />
+      )}
+
       {/* Before the lookup: confirm the selection. */}
-      {!lookup && (
-        <div className="mt-2 space-y-2">
-          {status === 'loading' ? (
-            <div className="flex items-center gap-2 text-white/80">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {t('loading')}
-            </div>
-          ) : (
-            <>
-              {status === 'error' && error && (
-                <p className="rounded-md bg-red-500/20 px-2 py-1.5 text-xs text-red-100">
-                  {t('failed')}: {error}
-                </p>
-              )}
-              <p className="text-xs text-white/50">{t('selectionHint')}</p>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onQuery}
-                  className={cn(buttonClass, 'bg-indigo-500 text-white hover:bg-indigo-400')}
-                >
-                  <Search className="h-3.5 w-3.5" />
-                  {status === 'error' ? t('retry') : t('query')}
-                </button>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className={cn(buttonClass, 'text-white/70 hover:bg-white/10')}
-                >
-                  {t('cancel')}
-                </button>
-                <span className="text-[11px] text-white/40">{t('keysHint')}</span>
-                <select
-                  value={modelId}
-                  onChange={(e) => onModelChange(e.target.value)}
-                  className="ml-auto max-w-[11rem] rounded border border-white/15 bg-black/60 px-1.5 py-0.5 text-[11px] text-white/70"
-                  aria-label={t('model')}
-                >
-                  {MODEL_OPTIONS.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </>
-          )}
-        </div>
+      {!lookup && !replacing && (
+        <LookupSelectionPanel
+          status={status}
+          error={error}
+          modelId={modelId}
+          onModelChange={onModelChange}
+          onQuery={onQuery}
+          onClose={onClose}
+          onEditSubtitle={editSubtitle}
+        />
       )}
 
       {/* A saved lookup: choosing which words it is attached to. */}
-      {lookup && adjusting && (
+      {lookup && adjusting && !replacing && (
         <div className="mt-2 space-y-2">
           <p className="text-xs text-white/55">{t('adjustHint')}</p>
           {status === 'error' && error && (
@@ -294,7 +280,7 @@ export function LookupCard({
       )}
 
       {/* A saved lookup: view mode. */}
-      {lookup && !editing && !adjusting && (
+      {lookup && !editing && !adjusting && !replacing && (
         <div className="mt-2 space-y-2">
           {correctedFrom && (
             <div className="flex items-center gap-2 rounded-md bg-sky-500/15 px-2 py-1.5 text-xs text-sky-100">
@@ -338,7 +324,7 @@ export function LookupCard({
             <div className="ml-auto flex items-center gap-1">
               <button
                 type="button"
-                onClick={onEditSubtitle}
+                onClick={editSubtitle}
                 disabled={busy}
                 title={t('editSubtitleHint')}
                 className={cn(buttonClass, 'text-white/80 hover:bg-white/10')}
@@ -389,7 +375,7 @@ export function LookupCard({
       )}
 
       {/* A saved lookup: edit mode. */}
-      {lookup && editing && !adjusting && (
+      {lookup && editing && !adjusting && !replacing && (
         <form
           className="mt-2 space-y-2"
           onSubmit={(e) => {

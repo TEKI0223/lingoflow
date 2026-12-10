@@ -19,6 +19,15 @@ import type { TranscriptSegment } from '@/types/transcript';
 
 const MODEL_STORAGE_KEY = 'lingo-lookup-model-id';
 
+/** `{s, from, to}` when the positions are consecutive words of one line, else null. */
+function toLineRange(positions: TokenPosition[]): { s: number; from: number; to: number } | null {
+  if (positions.length === 0) return null;
+  const sorted = [...positions].sort(comparePositions);
+  const s = sorted[0].s;
+  const ok = sorted.every((p, i) => p.s === s && p.w === sorted[0].w + i);
+  return ok ? { s, from: sorted[0].w, to: sorted[sorted.length - 1].w } : null;
+}
+
 export type LookupStatus = 'idle' | 'loading' | 'error';
 
 export interface WordPointerModifiers {
@@ -146,6 +155,15 @@ export function useSubtitleLookup({
       player.play();
     }
   }, [player, reset]);
+
+  /** Selects `count` words of line `s` from word `from` (e.g. the words just typed into the line). */
+  const selectWords = useCallback(
+    (s: number, from: number, count: number) => {
+      reset();
+      setSelection(Array.from({ length: count }, (_, i) => ({ s, w: from + i })));
+    },
+    [reset],
+  );
 
   /** Closes the card and leaves playback as it is (e.g. to edit the subtitle line instead). */
   const close = useCallback(() => {
@@ -389,6 +407,15 @@ export function useSubtitleLookup({
     deleteActive,
     dismiss,
     close,
+    selectWords,
+    /** The selection (or the open saved lookup) when it is one run of words on one line. */
+    selectedRange: toLineRange(
+      selection.length > 0
+        ? selection
+        : activeLookupId
+          ? (resolvedTokens.get(activeLookupId) ?? [])
+          : [],
+    ),
     /** Line of the selection, or of the open saved lookup. */
     selectedLine:
       selection[0]?.s ??

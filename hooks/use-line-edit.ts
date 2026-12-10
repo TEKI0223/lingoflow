@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
 import { editTranscriptLine, LineEditRequestError } from '@/lib/api/transcripts';
+import { replaceLineWords } from '@/lib/utils/line-edit';
 import type { useSubtitleLookup } from '@/hooks/use-subtitle-lookup';
 import type { UseVideoPlayerReturn } from '@/hooks/use-video-player';
 import type { TranscriptSegment } from '@/types/transcript';
@@ -45,11 +46,9 @@ export function useLineEdit({
     onDone();
   }, [onDone]);
 
-  /** Rejects when saving failed, so the editor stays open. */
-  const save = useCallback(
-    async (text: string) => {
-      if (editingIndex === null) return;
-      const index = editingIndex;
+  /** Saves new text for line `index`; reports and rethrows failures. */
+  const commit = useCallback(
+    async (index: number, text: string) => {
       try {
         const segment = await editTranscriptLine({
           videoId,
@@ -58,8 +57,6 @@ export function useLineEdit({
           text,
         });
         setSegments((prev) => prev.map((s, i) => (i === index ? segment : s)));
-        setEditingIndex(null);
-        onDone();
       } catch (err) {
         onError({
           conflict: err instanceof LineEditRequestError && err.code === 'conflict',
@@ -68,8 +65,37 @@ export function useLineEdit({
         throw err;
       }
     },
-    [editingIndex, onDone, onError, segments, setSegments, videoId],
+    [onError, segments, setSegments, videoId],
   );
 
-  return { editingIndex, start, cancel, save };
+  /** Saves the open line editor. Rejects when saving failed, so the editor stays open. */
+  const save = useCallback(
+    async (text: string) => {
+      if (editingIndex === null) return;
+      await commit(editingIndex, text);
+      setEditingIndex(null);
+      onDone();
+    },
+    [commit, editingIndex, onDone],
+  );
+
+  /**
+   * Replaces words `from`..`to` of line `s` (from the lookup card). Returns how many words were
+   * put in their place. Rejects when saving failed.
+   */
+  const replaceWords = useCallback(
+    async (range: { s: number; from: number; to: number }, replacement: string) => {
+      const { text, wordCount } = replaceLineWords(
+        segments[range.s].text,
+        range.from,
+        range.to,
+        replacement,
+      );
+      await commit(range.s, text);
+      return wordCount;
+    },
+    [commit, segments],
+  );
+
+  return { editingIndex, start, cancel, save, replaceWords };
 }

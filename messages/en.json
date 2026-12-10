@@ -93,7 +93,8 @@
     "watchMode": "Watch",
     "layoutLabel": "Layout",
     "layoutTheater": "Theater",
-    "layoutList": "Transcript list"
+    "layoutList": "Transcript list",
+    "browsingLine": "{time} · ↑/↓ move · E edit this line · Space back to playback"
   },
   "transcript": {
     "loading": "Transcribing...",
@@ -172,7 +173,10 @@
       "idiom": "Idiom"
     },
     "editSubtitle": "Edit subtitle",
-    "editSubtitleHint": "Change the text of this subtitle line"
+    "editSubtitleHint": "Change the text of this subtitle line",
+    "replaceHint": "Change the selected words to (edits the subtitle) · Enter to save · Esc to cancel",
+    "replaceEmpty": "Leave empty to delete these words",
+    "editWholeLine": "Edit whole line"
   },
   "dictionary": {
     "title": "Pocket dictionary",
