@@ -23,8 +23,7 @@ export async function copyTextToClipboard(text: string): Promise<void> {
   textarea.style.pointerEvents = 'none';
 
   const selection = document.getSelection();
-  const selectedRange =
-    selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+  const selectedRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
 
   document.body.appendChild(textarea);
   textarea.focus();

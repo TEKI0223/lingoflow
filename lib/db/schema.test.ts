@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { beforeEach, describe, test } from 'node:test';
+import { createClient, type Client } from '@libsql/client';
+import { migrate } from '@/lib/db/migrate';
+import { MIGRATIONS } from '@/lib/db/schema';
+
+let db: Client;
+
+beforeEach(async () => {
+  db = createClient({ url: ':memory:' });
+  await db.execute('PRAGMA foreign_keys = ON');
+  await migrate(db);
+  await db.batch(
+    [
+      `INSERT INTO users (id, name) VALUES ('u1', 'A')`,
+      `INSERT INTO videos (id, url, source_type, video_ext_id) VALUES ('v1', 'https://youtu.be/x', 'youtube', 'x')`,
+      `INSERT INTO transcripts (id, video_id) VALUES ('t1', 'v1')`,
+      `INSERT INTO user_vocabulary (id, user_id, canonical_form, explanation) VALUES ('voc1', 'u1', 'set the scene', '…')`,
+      `INSERT INTO user_lookups (id, user_id, video_id, transcript_id, vocabulary_id, selected_text, tokens,
+         start_time, end_time, sentence, canonical_form, explanation)
+       VALUES ('l1', 'u1', 'v1', 't1', 'voc1', 'set', '[]', 1, 2, 's', 'set the scene', '…')`,
+      `INSERT INTO user_annotations (id, user_id, transcript_id, vocabulary_id, selected_text, annotation_type)
+       VALUES ('a1', 'u1', 't1', 'voc1', 'set', 'note')`,
+    ],
+    'write',
+  );
+});
+
+const count = async (table: string) =>
+  Number((await db.execute(`SELECT COUNT(*) AS n FROM ${table}`)).rows[0].n);
+
+describe('schema migrations', () => {
+  test('versions are unique and ascending, and re-running migrate is a no-op', async () => {
+    const versions = MIGRATIONS.map((m) => m.version);
+    assert.deepEqual(
+      versions,
+      [...versions].sort((a, b) => a - b),
+    );
+    assert.equal(new Set(versions).size, versions.length);
+    await migrate(db);
+    assert.equal(await count('schema_migrations'), MIGRATIONS.length);
+  });
+
+  test('deleting a video removes its transcripts, lookups and annotations', async () => {
+    await db.execute(`DELETE FROM videos WHERE id = 'v1'`);
+    assert.equal(await count('transcripts'), 0);
+    assert.equal(await count('user_lookups'), 0);
+    assert.equal(await count('user_annotations'), 0);
+    assert.equal(await count('user_vocabulary'), 1); // the user's word list stays
+  });
+
+  test('deleting a vocabulary entry unlinks rather than deletes lookups', async () => {
+    await db.execute(`DELETE FROM user_vocabulary WHERE id = 'voc1'`);
+    const row = (await db.execute(`SELECT vocabulary_id FROM user_lookups WHERE id = 'l1'`))
+      .rows[0];
+    assert.equal(row.vocabulary_id, null);
+  });
+
+  test('one vocabulary row per user and canonical form', async () => {
+    await assert.rejects(
+      db.execute(
+        `INSERT INTO user_vocabulary (id, user_id, canonical_form, explanation) VALUES ('voc2', 'u1', 'set the scene', 'x')`,
+      ),
+      /UNIQUE/,
+    );
+  });
+
+  test('check constraints reject unknown source types and qualities', async () => {
+    await assert.rejects(
+      db.execute(
+        `INSERT INTO videos (id, url, source_type, video_ext_id) VALUES ('v2', 'u', 'vimeo', 'y')`,
+      ),
+      /CHECK/,
+    );
+    await assert.rejects(
+      db.execute(
+        `INSERT INTO transcripts (id, video_id, language, quality) VALUES ('t2', 'v1', 'ja', 'great')`,
+      ),
+      /CHECK/,
+    );
+  });
+
+  test('lookups need an existing user and video', async () => {
+    await assert.rejects(
+      db.execute(
+        `INSERT INTO user_lookups (id, user_id, video_id, selected_text, tokens, start_time, end_time, sentence, canonical_form, explanation)
+         VALUES ('l2', 'nobody', 'v1', 's', '[]', 0, 1, 's', 'c', 'e')`,
+      ),
+      /FOREIGN KEY/,
+    );
+  });
+});

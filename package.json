@@ -12,6 +12,8 @@
     "lint:fix": "eslint --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "test": "tsx --test 'lib/**/*.test.ts'",
+    "check": "tsc --noEmit && eslint && prettier --check . && npm test",
     "db:import": "tsx scripts/import-from-supabase.ts",
     "db:backup": "tsx scripts/backup-db.ts"
   },

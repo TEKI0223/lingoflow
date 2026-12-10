@@ -90,15 +90,19 @@ export async function generateAIText(
     messages: [{ role: 'user', content: promptText }],
   };
   if (isGpt5) {
-    (params as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming & {
-      reasoning_effort: string;
-    }).reasoning_effort = 'minimal';
+    (
+      params as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming & {
+        reasoning_effort: string;
+      }
+    ).reasoning_effort = 'minimal';
   }
   // DeepSeek V4 defaults to thinking enabled — disable it for the same reason.
   if (provider === 'deepseek') {
-    (params as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming & {
-      thinking: { type: string };
-    }).thinking = { type: 'disabled' };
+    (
+      params as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming & {
+        thinking: { type: string };
+      }
+    ).thinking = { type: 'disabled' };
   }
 
   const response = await client.chat.completions.create(params);

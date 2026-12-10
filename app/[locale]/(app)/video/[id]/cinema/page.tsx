@@ -11,7 +11,8 @@ export default async function CinemaPage({
 }) {
   const { locale, id } = await params;
   const { t } = await searchParams;
-  const startTime = t !== undefined && Number.isFinite(Number(t)) ? Math.max(0, Number(t)) : undefined;
+  const startTime =
+    t !== undefined && Number.isFinite(Number(t)) ? Math.max(0, Number(t)) : undefined;
   const [{ videoMeta, videoUrl, segments }, lookups] = await Promise.all([
     loadStudyVideoData(id, locale),
     listLookupsForVideo(id),

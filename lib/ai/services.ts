@@ -100,9 +100,7 @@ export async function enhanceSubtitlesForLearners(
       },
     );
 
-    console.log(
-      `[AI Service: Enhance] All chunks done in ${Date.now() - t0}ms`,
-    );
+    console.log(`[AI Service: Enhance] All chunks done in ${Date.now() - t0}ms`);
     return { segments: enhancedChunks.flat(), enhanced: true };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
