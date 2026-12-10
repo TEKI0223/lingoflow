@@ -1,14 +1,16 @@
 # LingoFlow Agent 说明
 
-这是给 coding agent 使用的项目速记。开始改代码前先读这里，这样用户就不用每次重新介绍项目背景。
+这是给 coding agent 使用的项目速记。开始改代码前先读这里，这样用户就不用每次重新介绍项目背景。`CLAUDE.md` 通过 `@Agent.md` 引用本文件，Claude Code 会自动加载它。
 
 ## 项目简介
 
 LingoFlow 是一个个人使用的英语学习软件，核心目标是帮助用户围绕真实视频内容做 shadowing、精听、精读、填词和词汇积累。产品优先服务个人学习效率，而不是多人协作、课程销售或通用视频平台。
 
-用户可以导入 YouTube、Bilibili 或本地视频，获取或上传字幕，然后通过同步播放、CC 字幕、填词和 Echo Scribe 等模式学习。
+用户可以导入 YouTube、Bilibili 或本地视频，获取或上传字幕，然后通过 CC 字幕、Echo Scribe、填词和字幕剧场等模式学习。字幕剧场里可以选词查询，查过的词都进“随手词典”。
 
 当前实现偏共享视频库设计：导入的视频保存在本地数据库，并显示在 dashboard 中供所有用户复用。但产品定位仍然是个人英语学习工具，设计和功能取舍应优先考虑单个学习者的沉浸感、复习效率和长期积累。
+
+**只在本机运行，不部署。** YouTube 会拦截云服务器（例如 Vercel）的字幕请求，而且 AI 查询走本机的 Claude CLI，所以应用只跑在用户自己的电脑上，家里其它设备通过局域网访问。可以放心依赖本机文件、本机 CLI 和本地数据库。
 
 ## 技术栈
 
@@ -18,7 +20,8 @@ LingoFlow 是一个个人使用的英语学习软件，核心目标是帮助用�
 - 数据库：本地 SQLite 文件，经 libSQL（`@libsql/client`，Turso 的 SQLite）访问；默认 `.local/lingoflow.db`（不进 git）
 - `components/ui` 中的 shadcn 风格 UI primitives
 - Tiptap 用于 Echo Scribe 编辑器
-- AI：`lib/ai/models.ts` 是模型目录（客户端可安全引用）。默认用本机 Claude CLI（`claude -p`，走用户自己的 Claude 订阅登录，只在本机运行服务时可用，见 `lib/ai/claude-cli.ts`）；也可选 Gemini / OpenAI / DeepSeek（需要对应 API Key）。客户端组件不要 import `lib/ai/client.ts` 或 `lib/ai/services.ts`（它们会带入 server-only 代码），纯解析逻辑放在 `lib/ai/enhance-format.ts`
+- AI：`lib/ai/models.ts` 是模型目录（客户端可安全引用）。默认用本机 Claude CLI（`claude -p`，走用户自己的 Claude 订阅登录，见 `lib/ai/claude-cli.ts`）；也可选 Gemini / OpenAI / DeepSeek（需要对应 API Key）。客户端组件不要 import `lib/ai/client.ts` 或 `lib/ai/services.ts`（它们会带入 server-only 代码），纯解析逻辑放在 `lib/ai/enhance-format.ts`。
+- **应用内的 AI 调用目前只开了字幕剧场的选词查询**（`/api/ai/lookup`，提示词和输出格式在 `lib/ai/lookup.ts`）。开关集中在 `lib/ai/features.ts`：字幕润色的“调用 API”（`/api/ai/enhance`）和词汇解释（`/api/ai/explain`）都是关的，路由返回 403，入口也隐藏。只“复制提示词给用户自己去聊天应用里用”的流程不受影响。
 
 ## 常用命令
 
@@ -66,6 +69,8 @@ LingoFlow 是一个个人使用的英语学习软件，核心目标是帮助用�
 - 处理学习内容时默认目标语言是英语。界面支持多语言，但学习对象主要是英文视频和英文字幕。
 - 不要把用户的真实密钥、cookie、视频隐私信息或学习记录写进文档、日志或示例。
 - 如果一个改动会影响数据库结构、用户数据保存方式或已有学习记录，先确认迁移路径和兼容性。
+- 不做“批量用 AI 修字幕”。字幕错误在查词时顺带纠正：查询会把选区对齐到真正的表达，用户也可以手动调整选区。
+- 回复用户用中文。
 
 ## 重要路径
 
@@ -86,16 +91,21 @@ LingoFlow 是一个个人使用的英语学习软件，核心目标是帮助用�
 - `lib/study-room/study-video-data.ts` 加载学习页需要的数据。
 - `messages/*.json` 是多语言 UI 文案。
 - `lib/db/schema.ts` 是当前数据库 schema（迁移列表）；`supabase/migrations` 只是旧 Supabase 时代的历史，已不再使用。
+- `components/study-room/cinema-room.tsx` 是字幕剧场；选词查询的状态在 `hooks/use-cinema-lookup.ts`，卡片在 `lookup-card.tsx`。
+- `lib/utils/subtitle-tokens.ts`（字幕分词、`{s, w, t}` token 位置）和 `lib/utils/selection-context.ts`（选区的句子/上下文、把 AI 返回的表达对齐回字幕）。
+- `components/dictionary` 是随手词典（全局，按 D 打开；`dictionary-provider.tsx` 管打开状态和打开时暂停视频）。
+- `lib/utils/word-timing.ts` 用 YouTube ASR 的逐词时间把字幕切成句子（`subtitle-aligned`）；已有视频可通过 `/api/transcripts/resegment`（`lib/db/resegment.ts`）重切，会同步搬动已保存的选词和查询位置。
+- `lib/ai/features.ts` 是应用内 AI 调用的开关。
 
 ## 产品概念
 
 - 支持的视频来源是 `youtube`、`bilibili`、`local`，定义在 `types/video.ts`。
 - 学习模式包括 CC 字幕、Echo Scribe、填词模式和字幕剧场。
 - 字幕由带时间戳和文本的 `TranscriptSegment` 数组表示。
-- AI 润色后的字幕保存为 `subtitle-enhanced`；原始抓取字幕是 `subtitle-raw`；`audio-transcribed` 预留但尚未实现；完全失败是 `failed`。
+- 字幕质量（`transcripts.quality`）：`subtitle-raw` 原始抓取；`subtitle-aligned` 用逐词时间重新切句（YouTube 自动字幕默认如此）；`subtitle-enhanced` AI 润色过；`audio-transcribed` 预留但尚未实现。读取时取质量最高的一份，写入时不会用低质量覆盖高质量。获取失败记在 `status = 'failed'`。
 - Bilibili 视频可以在没有字幕的情况下先保存，之后用户可在学习页手动上传字幕。
 - 用户词汇、标注、进度和听写内容与共享视频/字幕记录分开保存。
-- 字幕剧场支持选词查询：点击单词、拖动或 Shift+点击（可跨行）选短语、⌘/Ctrl+点击选不连续的词；查询结果自动保存到 `user_lookups`（每次出现一行，含 token 位置、时间戳、上下文和该语境下的释义，可编辑/删除）。`user_vocabulary` 作为按原形去重的词条表（`kind`、`components` 记录短语的组成原形）。词形→原形用 `data/ecdict/lemma.en.txt`（`lib/lexicon/lemma.ts`）。
+- 字幕剧场支持选词查询：点击单词、拖动或 Shift+点击（可跨行）选短语、⌘/Ctrl+点击选不连续的词；查询结果自动保存到 `user_lookups`（每次出现一行，含 token 位置、时间戳、上下文和该语境下的释义，可编辑/删除）。AI 发现选区不是完整表达时（如只选了 set，实际是 set the scene）会自动扩展并提示，可撤销；用户也可以手动调整选区后保存或重新查询。用户手改过的记录 `user_edited = 1`，AI 不会再覆盖。`user_vocabulary` 作为按原形去重的词条表（`kind`、`components` 记录短语的组成原形）。词形→原形用 `data/ecdict/lemma.en.txt`（`lib/lexicon/lemma.ts`）。
 
 ## 数据流程
 
@@ -127,7 +137,15 @@ LingoFlow 是一个个人使用的英语学习软件，核心目标是帮助用�
 - 修改前端学习流程时要检查桌面和移动端布局。学习室是高密度工具界面，应优先保持控制清晰，而不是做成营销页风格。
 - 仓库里可能有用户的其它未提交改动。不要回滚这些改动。
 
+## Agent 工作流程
+
+- 用 `.claude/launch.json` 里的 `lingoflow-dev`（3100 端口）做开发验证。用户自己的服务通常跑在 3000 端口并使用 `.next`：**不要往 `.next` 里 `next build`**，要验证生产构建时临时把 `distDir` 改成别的目录（例如 `.next-verify`），构建完恢复 `next.config.ts` 和 `tsconfig.json`（build 会改写后者），并删掉临时目录。
+- 每组改动在功能分支上做、自测、提交；**合并进 main 前先问用户**（用户会说“合并进 main”）。不要 push，除非用户要求。
+- 浏览器验证时真实的 AI 查询会消耗用户的 Claude 额度，能用拦截 fetch 或直接调 API 验证的就不要多查；测试产生的查询、词条、标注要删掉。
+- 改完运行 `npx tsc --noEmit`、`npm run lint`、Prettier。
+
 ## 当前备注
 
+- `wip/` 是只留在本地的工作文档（已加入 `.git/info/exclude`，不进 git）：`wip/README.md` 是索引，`wip/inbox.md` 是用户随手记的问题和想法，`wip/topics/` 是进行中的话题（讨论、决定、做到哪一步），`wip/archive/` 是做完的话题。开始一个话题前先看对应文件；做完要更新状态。
 - `TODO.md` 记录开发者的个人想法，不需要参考。
 - `README.md` 保持简洁；本文件是给 agent 使用的操作说明。
