@@ -19,15 +19,19 @@ export async function requestLookup(params: {
   locale: string;
   modelId?: string;
   question?: string | null;
-}): Promise<WordLookup> {
+  /** Explain the selection as one expression (the AI may otherwise split it). */
+  single?: boolean;
+}): Promise<WordLookup[]> {
   const res = await fetch('/api/ai/lookup', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(params),
   });
-  const data = await readJson<{ lookup: WordLookup }>(res, 'Lookup failed');
-  emitLookupsChange({ type: 'created', lookup: data.lookup, videoExtId: params.videoId });
-  return data.lookup;
+  const data = await readJson<{ lookups: WordLookup[] }>(res, 'Lookup failed');
+  for (const lookup of data.lookups) {
+    emitLookupsChange({ type: 'created', lookup, videoExtId: params.videoId });
+  }
+  return data.lookups;
 }
 
 /** Looks words up again without saving: the result is shown next to the saved lookup. */

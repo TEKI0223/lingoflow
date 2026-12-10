@@ -2,7 +2,11 @@ import 'server-only';
 
 import { generateAIJson } from '@/lib/ai/client';
 import { getLemmaCandidates, normalizeLemma } from '@/lib/lexicon/lemma';
-import { alignExpression, describeSelection } from '@/lib/utils/selection-context';
+import {
+  describeSelection,
+  MAX_LOOKUP_ITEMS,
+  placeExpressions,
+} from '@/lib/utils/selection-context';
 import { getWordTokens, normalizeToken, type SelectedToken } from '@/lib/utils/subtitle-tokens';
 import { cleanSubtitleFix, locateSubtitleFix, type SubtitleFix } from '@/lib/utils/subtitle-fix';
 import { LOOKUP_KINDS, MAX_QUESTION_LENGTH, type LookupKind } from '@/types/lookup';
@@ -14,7 +18,7 @@ const LANGUAGE_NAMES: Record<string, string> = {
   en: 'English',
 };
 
-const LOOKUP_SCHEMA = {
+const ITEM_SCHEMA = {
   type: 'object',
   properties: {
     expression_words: { type: 'array', items: { type: 'string' } },
@@ -24,8 +28,6 @@ const LOOKUP_SCHEMA = {
     explanation: { type: 'string' },
     usage_note: { type: 'string' },
     components: { type: 'array', items: { type: 'string' } },
-    subtitle_error: { type: 'string' },
-    subtitle_correction: { type: 'string' },
   },
   required: [
     'expression_words',
@@ -35,13 +37,22 @@ const LOOKUP_SCHEMA = {
     'explanation',
     'usage_note',
     'components',
-    'subtitle_error',
-    'subtitle_correction',
   ],
   additionalProperties: false,
 } as const;
 
-interface LookupModelOutput {
+const LOOKUP_SCHEMA = {
+  type: 'object',
+  properties: {
+    items: { type: 'array', items: ITEM_SCHEMA },
+    subtitle_error: { type: 'string' },
+    subtitle_correction: { type: 'string' },
+  },
+  required: ['items', 'subtitle_error', 'subtitle_correction'],
+  additionalProperties: false,
+} as const;
+
+interface LookupModelItem {
   canonical_form: string;
   kind: string;
   part_of_speech: string;
@@ -49,6 +60,10 @@ interface LookupModelOutput {
   usage_note: string;
   components: string[];
   expression_words: string[];
+}
+
+interface LookupModelOutput {
+  items: LookupModelItem[];
   subtitle_error?: string;
   subtitle_correction?: string;
 }
@@ -62,10 +77,12 @@ export interface LookupInput {
   modelId?: string;
   /** The learner's own question about the selection; the explanation answers it. */
   question?: string | null;
+  /** Explain the selection as one expression, never split (re-query, adjusted selection). */
+  single?: boolean;
 }
 
 export interface LookupResult {
-  /** The words the lookup is about: the selection, or the AI's correction of it. */
+  /** The words the lookup is about: the selection, the AI's correction of it, or part of it. */
   tokens: SelectedToken[];
   selectedText: string;
   sentence: string;
@@ -112,18 +129,22 @@ function buildPrompt(params: {
   return lines.join('\n');
 }
 
-function buildSystemPrompt(targetLanguage: string): string {
-  return `You are an English vocabulary tutor for a learner whose native language is ${targetLanguage}. The learner is watching an English video and selected a word or expression in the subtitles. Subtitles may be auto-generated, so lines can be sentence fragments.
+function buildSystemPrompt(targetLanguage: string, single: boolean): string {
+  const itemsRule = single
+    ? 'Return exactly one item: the main expression of the selection.'
+    : `Usually the selection is one word or one expression, and you return one item. If the selected words belong together — one phrasal verb, idiom, collocation or fixed expression, even when the selection skips words in between — return a single item for that expression. If they are separate words or expressions with their own meanings, return one item for each, in the order they appear (at most ${MAX_LOOKUP_ITEMS}). Do not make an item for a function word (article, preposition, auxiliary, pronoun, conjunction) on its own unless it is all the learner selected.`;
+  return `You are an English vocabulary tutor for a learner whose native language is ${targetLanguage}. The learner is watching an English video and selected words in the subtitles. Subtitles may be auto-generated, so lines can be sentence fragments.
 
-Explain what the selected expression means in THIS specific context. Return a JSON object with:
-- expression_words: the words of the expression you explain, copied exactly as they appear in the subtitles, in order. Usually these are exactly the selected words. But if the selection is only part of a phrasal verb, idiom or fixed expression in this sentence (e.g. the learner selected "ran out" in "we ran out of time"), give all of its words (["ran", "out", "of"]) and explain that whole expression. If the selection includes words that do not belong to the main expression, leave them out. Never add ordinary neighbouring words that are not part of a fixed expression. All other fields describe the expression in expression_words.
-- canonical_form: the dictionary form of the expression. For a single word, its lemma ("ran" → "run", "companies" → "company", "better" → "good" only if it is the comparative of good here). For a multi-word expression, its base form ("ran out of" → "run out of", "kicked the bucket" → "kick the bucket"). Lowercase unless it is a proper noun. When dictionary lemma candidates are given, pick the one that fits the context.
-- kind: "word" for a single word; "phrasal_verb" for verb + particle(s); "idiom" for a fixed expression whose meaning is not literal; "phrase" for any other multi-word collocation.
-- part_of_speech: the part of speech in this context, in English (e.g. "verb", "noun", "adjective"); for multi-word expressions describe the role (e.g. "verb phrase").
-- explanation: 1–3 short sentences in ${targetLanguage}. Give the meaning in this context, then a natural ${targetLanguage} equivalent. Do not give unrelated dictionary senses. If the learner asked a question, the explanation must also answer it directly and specifically (it may then run to about 5 sentences); stay on this context.
-- usage_note: optional, 1 short sentence in ${targetLanguage}: a useful collocation or note on register/tone. Use an empty string if there is nothing worth adding.
-- components: the lemmas of the meaningful words in the expression, lowercase (e.g. "ran out of" → ["run", "out", "of"]; "running" → ["run"]).
-- subtitle_error and subtitle_correction: only when you are confident the subtitle line(s) with the bold words contain a transcription mistake, i.e. words that were clearly misheard or misspelled by the captioning (e.g. "liazes" for "liaises", "quin tilions" for "quintillions", "their" for "there"). Put the wrong words in subtitle_error, copied exactly as they appear in that line, consecutive and as few as possible, and what was actually said in subtitle_correction. Do not report punctuation, capitalization, filler words, the speaker's own grammar, or style. When the mistake is in the selected expression, still explain what was actually said. Otherwise use empty strings for both.`;
+Explain the selected words in THIS specific context. Return a JSON object with:
+- items: the expressions you explain. ${itemsRule} Each item has:
+  - expression_words: the words of the expression this item explains, copied exactly as they appear in the subtitles, in order. Usually these are the selected words. But if a selected word is only part of a phrasal verb, idiom or fixed expression in this sentence (e.g. the learner selected "ran out" in "we ran out of time"), give all of its words (["ran", "out", "of"]) and explain that whole expression. Never add ordinary neighbouring words that are not part of a fixed expression. All other fields of the item describe the expression in its expression_words.
+  - canonical_form: the dictionary form of the expression. For a single word, its lemma ("ran" → "run", "companies" → "company", "better" → "good" only if it is the comparative of good here). For a multi-word expression, its base form ("ran out of" → "run out of", "kicked the bucket" → "kick the bucket"). Lowercase unless it is a proper noun. When dictionary lemma candidates are given, pick the one that fits the context.
+  - kind: "word" for a single word; "phrasal_verb" for verb + particle(s); "idiom" for a fixed expression whose meaning is not literal; "phrase" for any other multi-word collocation.
+  - part_of_speech: the part of speech in this context, in English (e.g. "verb", "noun", "adjective"); for multi-word expressions describe the role (e.g. "verb phrase").
+  - explanation: 1–3 short sentences in ${targetLanguage}. Give the meaning in this context, then a natural ${targetLanguage} equivalent. Do not give unrelated dictionary senses. If the learner asked a question, the explanation of the item it is about (of each item, if it is about several) must also answer it directly and specifically (it may then run to about 5 sentences); stay on this context.
+  - usage_note: optional, 1 short sentence in ${targetLanguage}: a useful collocation or note on register/tone. Use an empty string if there is nothing worth adding.
+  - components: the lemmas of the meaningful words in the expression, lowercase (e.g. "ran out of" → ["run", "out", "of"]; "running" → ["run"]).
+- subtitle_error and subtitle_correction: only when you are confident the subtitle line(s) with the bold words contain a transcription mistake, i.e. words that were clearly misheard or misspelled by the captioning (e.g. "liazes" for "liaises", "quin tilions" for "quintillions", "their" for "there"). Put the wrong words in subtitle_error, copied exactly as they appear in that line, consecutive and as few as possible, and what was actually said in subtitle_correction. Do not report punctuation, capitalization, filler words, the speaker's own grammar, or style. When the mistake is in a selected expression, still explain what was actually said. Otherwise use empty strings for both.`;
 }
 
 function coerceKind(kind: string, selectedText: string): LookupKind {
@@ -131,16 +152,17 @@ function coerceKind(kind: string, selectedText: string): LookupKind {
   return selectedText.includes(' ') ? 'phrase' : 'word';
 }
 
-/** Runs an AI lookup for selected subtitle words. Does not save anything. */
-export async function lookupSelection(input: LookupInput): Promise<LookupResult> {
+/**
+ * Runs an AI lookup for selected subtitle words: one result per expression the AI explained (one,
+ * unless the selection held several separate expressions), in subtitle order. Saves nothing.
+ */
+export async function lookupSelection(input: LookupInput): Promise<LookupResult[]> {
   const { segments, tokens } = input;
   if (tokens.length === 0) throw new Error('Nothing selected');
 
   const locale = input.locale ?? 'zh';
   const targetLanguage = LANGUAGE_NAMES[locale] ?? LANGUAGE_NAMES.zh;
   const selection = describeSelection(segments, tokens);
-  const { selectedText } = selection;
-
   const question = input.question?.trim().slice(0, MAX_QUESTION_LENGTH) || null;
   const lemmaHints = tokens
     .map((tok) => normalizeToken(tok.t))
@@ -153,7 +175,7 @@ export async function lookupSelection(input: LookupInput): Promise<LookupResult>
 
   const { data, model } = await generateAIJson<LookupModelOutput>(
     buildPrompt({
-      selectedText,
+      selectedText: selection.selectedText,
       markedSentence: selection.markedSentence,
       contextBefore: selection.contextBefore,
       contextAfter: selection.contextAfter,
@@ -165,55 +187,62 @@ export async function lookupSelection(input: LookupInput): Promise<LookupResult>
     {
       modelId: input.modelId,
       schema: LOOKUP_SCHEMA as unknown as Record<string, unknown>,
-      systemPrompt: buildSystemPrompt(targetLanguage),
+      systemPrompt: buildSystemPrompt(targetLanguage, Boolean(input.single)),
     },
   );
 
-  const explanation = (data.explanation ?? '').trim();
-  if (!explanation) throw new Error('The model returned an empty explanation');
+  const items = (Array.isArray(data.items) ? data.items : [])
+    .filter((item) => item && typeof item.explanation === 'string' && item.explanation.trim())
+    .slice(0, input.single ? 1 : MAX_LOOKUP_ITEMS);
+  if (items.length === 0) throw new Error('The model returned an empty explanation');
 
-  // The AI may correct the selection to the whole expression (or trim it).
-  const words = Array.isArray(data.expression_words)
-    ? data.expression_words.filter((w): w is string => typeof w === 'string')
-    : [];
-  const corrected = alignExpression(segments, tokens, words);
-  const finalTokens = corrected ?? tokens;
-  const final = corrected ? describeSelection(segments, corrected) : selection;
-
-  const kind = coerceKind(data.kind, final.selectedText);
-  const canonicalForm = (data.canonical_form ?? '').trim() || final.selectedText.toLowerCase();
-  const components = Array.from(
-    new Set(
-      (Array.isArray(data.components) ? data.components : [])
-        .map((c) => (typeof c === 'string' ? normalizeLemma(c) : ''))
-        .filter(Boolean),
+  // Each item is placed on its words: the selection, corrected to the whole expression, or the
+  // part of the selection it explains.
+  const placed = placeExpressions(
+    segments,
+    tokens,
+    items.map((item) =>
+      (Array.isArray(item.expression_words) ? item.expression_words : []).filter(
+        (w): w is string => typeof w === 'string',
+      ),
     ),
   );
-  if (components.length === 0) {
-    for (const word of getWordTokens(canonicalForm)) components.push(normalizeLemma(word));
-  }
-
-  // Keep a subtitle fix only when its wrong words really are in the lookup's line(s).
   const fix = cleanSubtitleFix(data.subtitle_error, data.subtitle_correction);
-  const subtitleFix = fix && locateSubtitleFix(segments, finalTokens, fix.wrong) ? fix : null;
 
-  return {
-    tokens: finalTokens,
-    selectedText: final.selectedText,
-    sentence: final.sentence,
-    contextBefore: final.contextBefore,
-    contextAfter: final.contextAfter,
-    startTime: final.startTime,
-    endTime: final.endTime,
-    canonicalForm,
-    kind,
-    partOfSpeech: data.part_of_speech?.trim() || null,
-    explanation,
-    usageNote: data.usage_note?.trim() || null,
-    components,
-    subtitleFix,
-    question,
-    model,
-    locale,
-  };
+  return placed.map(({ index, tokens: itemTokens }) => {
+    const item = items[index];
+    const final = describeSelection(segments, itemTokens);
+    const kind = coerceKind(item.kind, final.selectedText);
+    const canonicalForm = (item.canonical_form ?? '').trim() || final.selectedText.toLowerCase();
+    const components = Array.from(
+      new Set(
+        (Array.isArray(item.components) ? item.components : [])
+          .map((c) => (typeof c === 'string' ? normalizeLemma(c) : ''))
+          .filter(Boolean),
+      ),
+    );
+    if (components.length === 0) {
+      for (const word of getWordTokens(canonicalForm)) components.push(normalizeLemma(word));
+    }
+    return {
+      tokens: itemTokens,
+      selectedText: final.selectedText,
+      sentence: final.sentence,
+      contextBefore: final.contextBefore,
+      contextAfter: final.contextAfter,
+      startTime: final.startTime,
+      endTime: final.endTime,
+      canonicalForm,
+      kind,
+      partOfSpeech: item.part_of_speech?.trim() || null,
+      explanation: item.explanation.trim(),
+      usageNote: item.usage_note?.trim() || null,
+      components,
+      // Keep a subtitle fix only on results whose line(s) really contain its wrong words.
+      subtitleFix: fix && locateSubtitleFix(segments, itemTokens, fix.wrong) ? fix : null,
+      question,
+      model,
+      locale,
+    };
+  });
 }

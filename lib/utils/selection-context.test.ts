@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { alignExpression, describeSelection } from '@/lib/utils/selection-context';
+import {
+  alignExpression,
+  describeSelection,
+  MAX_LOOKUP_ITEMS,
+  placeExpressions,
+} from '@/lib/utils/selection-context';
 import { attachTokenText, type TokenPosition } from '@/lib/utils/subtitle-tokens';
 import type { TranscriptSegment } from '@/types/transcript';
 
@@ -81,5 +86,63 @@ describe('alignExpression', () => {
   test('ignores case and punctuation', () => {
     const result = alignExpression(segments, tokens([{ s: 0, w: 1 }]), ['Good Evening']);
     assert.deepEqual(words(result), ['0:0', '0:1']);
+  });
+});
+
+describe('placeExpressions', () => {
+  const place = (sel: TokenPosition[], expressions: string[][]) =>
+    placeExpressions(segments, tokens(sel), expressions).map((p) => words(p.tokens));
+
+  test('one expression: the selection corrected to it', () => {
+    assert.deepEqual(place([{ s: 1, w: 2 }], [['set the scene']]), [['1:2', '1:3', '1:4']]);
+  });
+  test('one expression the AI could not place keeps the selection', () => {
+    assert.deepEqual(place([{ s: 1, w: 2 }], [['nonsense']]), [['1:2']]);
+  });
+  test('separate expressions each get their own words, in subtitle order', () => {
+    const sel = [
+      { s: 0, w: 1 },
+      { s: 3, w: 2 },
+    ];
+    assert.deepEqual(place(sel, [['pick', 'up'], ['evening']]), [['0:1'], ['3:2', '3:4']]);
+  });
+  test('a contiguous selection can be split', () => {
+    const sel = [
+      { s: 3, w: 4 },
+      { s: 3, w: 5 },
+    ];
+    assert.deepEqual(place(sel, [['up'], ['quickly']]), [['3:4'], ['3:5']]);
+  });
+  test('falls back to the selected words an unplaceable expression names', () => {
+    const sel = [
+      { s: 0, w: 0 },
+      { s: 0, w: 1 },
+    ];
+    assert.deepEqual(place(sel, [['evening', 'nonsense'], ['nothing']]), [['0:1']]);
+  });
+  test('drops an expression overlapping an earlier one', () => {
+    const sel = [
+      { s: 1, w: 2 },
+      { s: 1, w: 3 },
+      { s: 1, w: 4 },
+    ];
+    assert.deepEqual(place(sel, [['set the scene'], ['scene']]), [['1:2', '1:3', '1:4']]);
+  });
+  test("keeps each expression's index", () => {
+    const sel = [
+      { s: 0, w: 1 },
+      { s: 3, w: 2 },
+    ];
+    const placed = placeExpressions(segments, tokens(sel), [['pick', 'up'], ['evening']]);
+    assert.deepEqual(
+      placed.map((p) => p.index),
+      [1, 0],
+    );
+  });
+  test('never returns nothing, and at most MAX_LOOKUP_ITEMS', () => {
+    assert.deepEqual(place([{ s: 0, w: 0 }], []), [['0:0']]);
+    const sel = [0, 1, 2, 3, 4].map((w) => ({ s: 3, w }));
+    const many = place(sel, [['you'], ['should'], ['pick'], ['it'], ['up']]);
+    assert.equal(many.length, MAX_LOOKUP_ITEMS);
   });
 });

@@ -199,7 +199,8 @@
     "questionPlaceholder": "具体的に聞きたいことは？（任意）",
     "questionHint": "Enter で質問付きで検索 · Esc で入力をやめる",
     "questionEmpty": "検索時に付けた質問（空欄可）",
-    "queryAsk": "質問して検索"
+    "queryAsk": "質問して検索",
+    "split": "ひとまとまりの表現ではないので {count} 件に分けました："
   },
   "dictionary": {
     "title": "ポケット辞書",

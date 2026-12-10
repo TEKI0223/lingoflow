@@ -11,7 +11,7 @@ import {
 import { attachTokenText, parsePositions } from '@/lib/utils/subtitle-tokens';
 import { MAX_SELECTION_SEGMENT_SPAN, MAX_SELECTION_WORDS } from '@/lib/utils/selection-context';
 
-/** Looks up selected subtitle words with AI and saves the result (or only returns it). */
+/** Looks up selected subtitle words with AI and saves the results (or only returns one). */
 export async function POST(request: Request) {
   if (!AI_FEATURES.lookup) {
     return NextResponse.json(
@@ -26,7 +26,9 @@ export async function POST(request: Request) {
       locale?: unknown;
       modelId?: unknown;
       question?: unknown;
-      /** false: return the result for comparison without saving it (re-query). */
+      /** true: explain the selection as one expression, never split it. */
+      single?: unknown;
+      /** false: return the result for comparison without saving it (re-query; always single). */
       save?: unknown;
     };
 
@@ -60,7 +62,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const result = await lookupSelection({
+    const preview = body.save === false;
+    const results = await lookupSelection({
       segments: context.segments,
       tokens,
       videoTitle: context.title,
@@ -68,11 +71,16 @@ export async function POST(request: Request) {
       locale: typeof body.locale === 'string' ? body.locale : 'zh',
       modelId: typeof body.modelId === 'string' ? body.modelId : undefined,
       question: typeof body.question === 'string' ? body.question : null,
+      single: preview || body.single === true,
     });
 
-    if (body.save === false) return NextResponse.json({ preview: previewLookup(result) });
-    const lookup = await createLookup({ context, tokens: result.tokens, result });
-    return NextResponse.json({ lookup });
+    if (preview) return NextResponse.json({ preview: previewLookup(results[0]) });
+    // One saved lookup per expression the AI explained (several when it split the selection).
+    const lookups = [];
+    for (const result of results) {
+      lookups.push(await createLookup({ context, tokens: result.tokens, result }));
+    }
+    return NextResponse.json({ lookups });
   } catch (error) {
     if (error instanceof LookupAuthError) {
       return NextResponse.json({ error: error.message }, { status: 401 });

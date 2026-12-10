@@ -67,6 +67,8 @@ export function WatchLookupPanel({
           onDelete={lookup.deleteActive}
           adjusting={lookup.adjusting}
           correctedFrom={lookup.correction?.originalText ?? null}
+          splitLookups={lookup.splitLookups}
+          onOpenLookup={lookup.openLookup}
           onStartAdjust={lookup.startAdjust}
           onCancelAdjust={lookup.cancelAdjust}
           onSaveAdjust={lookup.saveAdjust}

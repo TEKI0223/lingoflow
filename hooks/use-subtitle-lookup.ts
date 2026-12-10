@@ -57,6 +57,8 @@ export function useSubtitleLookup({
   locale,
 }: UseSubtitleLookupOptions) {
   const [lookups, setLookups] = useState<WordLookup[]>(initialLookups);
+  // The lookups the AI split the last selection into (when it found separate expressions).
+  const [splitIds, setSplitIds] = useState<string[] | null>(null);
   const [selection, setSelection] = useState<TokenPosition[]>([]);
   // A question typed in the card before looking the selection up (sent with the lookup).
   const [question, setQuestion] = useState('');
@@ -147,6 +149,7 @@ export function useSubtitleLookup({
     setActiveLookupId(null);
     setAdjustingId(null);
     setCorrection(null);
+    setSplitIds(null);
     setStatus('idle');
     setError(null);
   }, []);
@@ -292,18 +295,21 @@ export function useSubtitleLookup({
       options: { replaceId?: string; question?: string | null } = {},
     ) => {
       const { replaceId } = options;
+      // A lookup replacing a saved one stays one lookup; a fresh one may be split by the AI.
       if (positions.length === 0 || status === 'loading') return;
       const requestId = ++requestIdRef.current;
       setStatus('loading');
       setError(null);
       try {
-        const lookup = await requestLookup({
+        const saved = await requestLookup({
           videoId,
           positions,
           locale,
           modelId,
           question: options.question?.trim() || null,
+          single: Boolean(replaceId),
         });
+        const lookup = saved[0];
         if (replaceId) {
           await removeLookup(replaceId).catch(() => undefined);
           setLookups((prev) => prev.filter((l) => l.id !== replaceId));
@@ -311,17 +317,18 @@ export function useSubtitleLookup({
         // The server has saved it either way, so it always gets its underline;
         // the card only opens if this request is still the current one (not
         // dismissed with Esc or by resuming playback while it ran).
-        setLookups((prev) => (prev.some((l) => l.id === lookup.id) ? prev : [...prev, lookup]));
+        setLookups((prev) => [...prev, ...saved.filter((s) => !prev.some((l) => l.id === s.id))]);
         if (requestId !== requestIdRef.current) return;
         anchorRef.current = null;
         setSelection([]);
         setQuestion('');
         setAdjustingId(null);
         setActiveLookupId(lookup.id);
+        setSplitIds(saved.length > 1 ? saved.map((l) => l.id) : null);
         const requestedKeys = positions.map((p) => positionKey(p.s, p.w)).join(' ');
         const savedKeys = lookup.tokens.map((p) => positionKey(p.s, p.w)).join(' ');
         setCorrection(
-          requestedKeys === savedKeys
+          requestedKeys === savedKeys || saved.length > 1
             ? null
             : { lookupId: lookup.id, original: positions, originalText: requestedText },
         );
@@ -388,6 +395,23 @@ export function useSubtitleLookup({
     setCorrection(null);
   }, [correction, moveLookup]);
 
+  const splitLookups = useMemo(
+    () =>
+      splitIds && activeLookupId && splitIds.includes(activeLookupId)
+        ? splitIds
+            .map((id) => lookups.find((l) => l.id === id))
+            .filter((l): l is WordLookup => Boolean(l))
+        : [],
+    [activeLookupId, lookups, splitIds],
+  );
+
+  /** Opens one of the saved lookups (e.g. another part of a split selection). */
+  const openLookup = useCallback((id: string) => {
+    anchorRef.current = null;
+    setSelection([]);
+    setActiveLookupId(id);
+  }, []);
+
   /** Puts a lookup saved elsewhere (e.g. a re-query's result) in place of the old one. */
   const replaceInState = useCallback((updated: WordLookup) => {
     setLookups((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
@@ -431,6 +455,9 @@ export function useSubtitleLookup({
     saveAdjust,
     requeryAdjust,
     undoCorrection,
+    /** The lookups the selection was split into, while one of them is open (2 or more). */
+    splitLookups: splitLookups.length > 1 ? splitLookups : null,
+    openLookup,
     saveEdit,
     replaceInState,
     deleteActive,

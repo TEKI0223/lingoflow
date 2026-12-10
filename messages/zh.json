@@ -199,7 +199,8 @@
     "questionPlaceholder": "有什么具体想问的？（可选）",
     "questionHint": "Enter 带着问题查询 · Esc 退出输入",
     "questionEmpty": "查询时附带的问题（可留空）",
-    "queryAsk": "带着问题查"
+    "queryAsk": "带着问题查",
+    "split": "选的词不是一个整体，分成了 {count} 条："
   },
   "dictionary": {
     "title": "随手词典",

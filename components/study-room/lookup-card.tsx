@@ -43,6 +43,9 @@ interface LookupCardProps {
   adjusting: boolean;
   /** Set when the AI corrected the selection: the text the user had selected. */
   correctedFrom: string | null;
+  /** The lookups the AI split the selection into (this one among them), to switch between. */
+  splitLookups: WordLookup[] | null;
+  onOpenLookup: (id: string) => void;
   onStartAdjust: () => void;
   onCancelAdjust: () => void;
   onSaveAdjust: () => Promise<void>;
@@ -78,6 +81,8 @@ export function LookupCard({
   onSeek,
   adjusting,
   correctedFrom,
+  splitLookups,
+  onOpenLookup,
   onStartAdjust,
   onCancelAdjust,
   onSaveAdjust,
@@ -272,6 +277,27 @@ export function LookupCard({
                 <Undo2 className="h-3 w-3" />
                 {t('undoCorrection')}
               </button>
+            </div>
+          )}
+          {splitLookups && (
+            <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-sky-500/15 px-2 py-1.5 text-xs text-sky-100">
+              <span>{t('split', { count: splitLookups.length })}</span>
+              {splitLookups.map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  onClick={() => onOpenLookup(l.id)}
+                  aria-current={l.id === lookup.id}
+                  className={cn(
+                    'rounded px-1.5 py-0.5 font-medium transition-colors',
+                    l.id === lookup.id
+                      ? 'bg-sky-400/40 text-white'
+                      : 'text-sky-100/90 underline decoration-sky-300/50 underline-offset-2 hover:bg-white/10',
+                  )}
+                >
+                  {l.selectedText}
+                </button>
+              ))}
             </div>
           )}
           {requery.error && (

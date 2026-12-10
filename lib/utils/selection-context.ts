@@ -98,10 +98,27 @@ export function alignExpression(
   selection: SelectedToken[],
   expressionWords: string[],
 ): SelectedToken[] | null {
-  const wanted = expressionWords
+  const tokens = findExpression(segments, selection, expressionWords);
+  if (!tokens) return null;
+  const same =
+    tokens.length === selection.length &&
+    tokens.every((t, i) => t.s === selection[i].s && t.w === selection[i].w);
+  return same ? null : tokens;
+}
+
+const wantedWords = (expressionWords: string[]) =>
+  expressionWords
     .flatMap((w) => getWordTokens(w))
     .map(normalizeToken)
     .filter(Boolean);
+
+/** Where an expression's words are around a selection (see alignExpression), or null. */
+function findExpression(
+  segments: TranscriptSegment[],
+  selection: SelectedToken[],
+  expressionWords: string[],
+): SelectedToken[] | null {
+  const wanted = wantedWords(expressionWords);
   if (wanted.length === 0 || wanted.length > MAX_SELECTION_WORDS) return null;
 
   // Search the selected lines plus one line on each side.
@@ -141,8 +158,39 @@ export function alignExpression(
   if (!found) return null;
   const tokens = found.idx.map((i) => flat[i]);
   if (tokens[tokens.length - 1].s - tokens[0].s >= MAX_SELECTION_SEGMENT_SPAN) return null;
-  const same =
-    tokens.length === selection.length &&
-    tokens.every((t, i) => t.s === selection[i].s && t.w === selection[i].w);
-  return same ? null : tokens;
+  return tokens;
+}
+
+/** At most this many separate lookups come out of one selection. */
+export const MAX_LOOKUP_ITEMS = 4;
+
+/**
+ * The words of each expression the AI explained for one selection (it may find one expression,
+ * or several separate ones), in subtitle order, with the expression's index. Each expression is found around the selection as
+ * in alignExpression; failing that, it keeps the selected words it names (or, when it is the only
+ * expression, the whole selection). An expression overlapping an earlier one is dropped, as are
+ * expressions beyond MAX_LOOKUP_ITEMS. Never empty: falls back to the selection itself.
+ */
+export function placeExpressions(
+  segments: TranscriptSegment[],
+  selection: SelectedToken[],
+  expressions: string[][],
+): { index: number; tokens: SelectedToken[] }[] {
+  const used = new Set<string>();
+  const placed: { index: number; tokens: SelectedToken[] }[] = [];
+  for (const [index, words] of expressions.entries()) {
+    if (placed.length >= MAX_LOOKUP_ITEMS) break;
+    let tokens = findExpression(segments, selection, words);
+    if (!tokens) {
+      const wanted = new Set(wantedWords(words));
+      tokens = selection.filter((t) => wanted.has(normalizeToken(t.t)));
+      if (tokens.length === 0 && expressions.length === 1) tokens = selection;
+    }
+    const keys = tokens.map((t) => positionKey(t.s, t.w));
+    if (tokens.length === 0 || keys.some((k) => used.has(k))) continue;
+    keys.forEach((k) => used.add(k));
+    placed.push({ index, tokens });
+  }
+  if (placed.length === 0) return [{ index: 0, tokens: selection }];
+  return placed.sort((a, b) => a.tokens[0].s - b.tokens[0].s || a.tokens[0].w - b.tokens[0].w);
 }
