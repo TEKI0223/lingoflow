@@ -21,6 +21,7 @@ import type { WordEdit } from '@/hooks/use-word-edit';
 import { LookupSelectionPanel } from './lookup-selection-panel';
 import type { LookupEditPayload, WordLookup } from '@/types/lookup';
 import { LookupEditForm } from './lookup-edit-form';
+import { LookupBody } from './lookup-summary';
 import type { LookupStatus } from '@/hooks/use-subtitle-lookup';
 
 interface LookupCardProps {
@@ -45,8 +46,8 @@ interface LookupCardProps {
   onSaveAdjust: () => Promise<void>;
   onRequeryAdjust: () => Promise<void>;
   onUndoCorrection: () => Promise<void>;
-  /** Looks the saved lookup's words up again; the new lookup replaces it. */
-  onRequery: () => Promise<void>;
+  /** Looks the saved lookup's words up again, to compare before replacing it. */
+  requery: { run: () => Promise<void>; loading: boolean; error: string | null };
   /** Opens the editor for the subtitle line the lookup is on. */
   onEditSubtitle: () => void;
   /** Set when the selection is one run of words on one line: replace just those words. */
@@ -78,7 +79,7 @@ export function LookupCard({
   onSaveAdjust,
   onRequeryAdjust,
   onUndoCorrection,
-  onRequery,
+  requery,
   onEditSubtitle,
   wordEdit,
   subtitleFix,
@@ -91,26 +92,14 @@ export function LookupCard({
   const [replacingKey, setReplacingKey] = useState<string | null>(null);
   const replacing = replacingKey === selectionKey;
   const [confirmDelete, setConfirmDelete] = useState(false);
-  // A re-query of a hand-edited lookup replaces what the user wrote: ask first.
-  const [confirmRequery, setConfirmRequery] = useState(false);
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   // Leave edit/delete state when a different lookup is shown.
   useEffect(() => {
     setEditing(false);
     setConfirmDelete(false);
-    setConfirmRequery(false);
     setLocalError(null);
   }, [lookup?.id]);
-
-  const handleRequery = () => {
-    if (lookup?.userEdited && !confirmRequery) {
-      setConfirmRequery(true);
-      return;
-    }
-    setConfirmRequery(false);
-    void onRequery();
-  };
 
   const editSubtitle = () => (wordEdit ? setReplacingKey(selectionKey) : onEditSubtitle());
 
@@ -279,26 +268,14 @@ export function LookupCard({
               </button>
             </div>
           )}
-          {status === 'error' && error && (
+          {requery.error && (
             <p className="rounded-md bg-red-500/20 px-2 py-1.5 text-xs text-red-100">
-              {t('failed')}: {error}
+              {t('failed')}: {requery.error}
             </p>
           )}
           {subtitleFix && <SubtitleFixNote fix={subtitleFix} />}
           {wordEdit && <SubtitleChangeNote wordEdit={wordEdit} />}
-          <p className="whitespace-pre-wrap leading-relaxed text-white/95">{lookup.explanation}</p>
-          {lookup.usageNote && (
-            <p className="whitespace-pre-wrap text-xs leading-relaxed text-white/70">
-              <span className="mr-1 text-white/45">{t('usageNote')}</span>
-              {lookup.usageNote}
-            </p>
-          )}
-          {lookup.forms.length > 0 && (
-            <p className="text-xs text-white/55">
-              <span className="mr-1 text-white/40">{t('forms')}</span>
-              {lookup.forms.slice(0, 8).join(' · ')}
-            </p>
-          )}
+          <LookupBody lookup={lookup} />
           <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-2">
             <button
               type="button"
@@ -313,27 +290,17 @@ export function LookupCard({
             </span>
             <button
               type="button"
-              onClick={handleRequery}
-              onBlur={() => setConfirmRequery(false)}
-              disabled={busy || status === 'loading'}
+              onClick={() => void requery.run()}
+              disabled={busy || requery.loading}
               title={t('requeryHint')}
-              className={cn(
-                'inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] transition-colors disabled:opacity-50',
-                confirmRequery
-                  ? 'bg-amber-500/80 text-white hover:bg-amber-500'
-                  : 'text-white/55 hover:bg-white/10 hover:text-white',
-              )}
+              className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] text-white/55 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
             >
-              {status === 'loading' ? (
+              {requery.loading ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
               ) : (
                 <RotateCw className="h-3 w-3" />
               )}
-              {status === 'loading'
-                ? t('loading')
-                : confirmRequery
-                  ? t('confirmRequery')
-                  : t('requery')}
+              {requery.loading ? t('loading') : t('requery')}
             </button>
             <div className="ml-auto flex items-center gap-1">
               <button

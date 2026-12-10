@@ -1,6 +1,11 @@
 import { emitLookupsChange } from '@/lib/dictionary/events';
 import type { TokenPosition } from '@/lib/utils/subtitle-tokens';
-import type { DictionaryLookup, LookupEditPayload, WordLookup } from '@/types/lookup';
+import type {
+  DictionaryLookup,
+  LookupEditPayload,
+  LookupReplacement,
+  WordLookup,
+} from '@/types/lookup';
 
 async function readJson<T>(res: Response, fallback: string): Promise<T> {
   const data = await res.json().catch(() => ({}));
@@ -21,6 +26,37 @@ export async function requestLookup(params: {
   });
   const data = await readJson<{ lookup: WordLookup }>(res, 'Lookup failed');
   emitLookupsChange({ type: 'created', lookup: data.lookup, videoExtId: params.videoId });
+  return data.lookup;
+}
+
+/** Looks words up again without saving: the result is shown next to the saved lookup. */
+export async function previewLookup(params: {
+  videoId: string;
+  positions: TokenPosition[];
+  locale: string;
+  modelId?: string;
+}): Promise<WordLookup> {
+  const res = await fetch('/api/ai/lookup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...params, save: false }),
+  });
+  const data = await readJson<{ preview: WordLookup }>(res, 'Lookup failed');
+  return data.preview;
+}
+
+/** Puts a re-query's result in place of a saved lookup. */
+export async function replaceLookup(
+  id: string,
+  replaceWith: LookupReplacement,
+): Promise<WordLookup> {
+  const res = await fetch(`/api/lookups/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ replaceWith }),
+  });
+  const data = await readJson<{ lookup: WordLookup }>(res, 'Failed to save changes');
+  emitLookupsChange({ type: 'updated', lookup: data.lookup });
   return data.lookup;
 }
 

@@ -188,8 +188,12 @@
     "applyFixHint": "Changes the subtitle; you can restore the original words later",
     "dismissFix": "Ignore",
     "requery": "Look up again",
-    "requeryHint": "Looks these words up again with the current model; the new result replaces this one",
-    "confirmRequery": "This replaces your edits — click again"
+    "requeryHint": "Looks these words up again with the current model; compare before keeping one",
+    "compareTitle": "Looked up again: keep one of them",
+    "compareNew": "New",
+    "compareOriginal": "Current",
+    "useNew": "Use this",
+    "keepOriginal": "Keep this"
   },
   "dictionary": {
     "title": "Pocket dictionary",

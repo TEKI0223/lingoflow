@@ -329,18 +329,6 @@ export function useSubtitleLookup({
     [lookUp, selection, selectionText],
   );
 
-  /** Looks the open saved lookup's words up again; the new lookup replaces it. */
-  const requery = useCallback(async () => {
-    const active = lookups.find((l) => l.id === activeLookupId);
-    const tokens = activeLookupId ? resolvedTokens.get(activeLookupId) : undefined;
-    if (!active || !tokens?.length) return;
-    await lookUp(
-      tokens.map(({ s, w }) => ({ s, w })),
-      active.selectedText,
-      active.id,
-    );
-  }, [activeLookupId, lookUp, lookups, resolvedTokens]);
-
   const moveLookup = useCallback(async (id: string, positions: TokenPosition[]) => {
     const updated = await editLookup(id, { positions });
     setLookups((prev) => prev.map((l) => (l.id === id ? updated : l)));
@@ -384,6 +372,11 @@ export function useSubtitleLookup({
     setCorrection(null);
   }, [correction, moveLookup]);
 
+  /** Puts a lookup saved elsewhere (e.g. a re-query's result) in place of the old one. */
+  const replaceInState = useCallback((updated: WordLookup) => {
+    setLookups((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
+  }, []);
+
   const saveEdit = useCallback(async (id: string, payload: LookupEditPayload) => {
     const updated = await editLookup(id, payload);
     setLookups((prev) => prev.map((l) => (l.id === id ? updated : l)));
@@ -419,9 +412,9 @@ export function useSubtitleLookup({
     cancelAdjust,
     saveAdjust,
     requeryAdjust,
-    requery,
     undoCorrection,
     saveEdit,
+    replaceInState,
     deleteActive,
     dismiss,
     close,

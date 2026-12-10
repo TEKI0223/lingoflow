@@ -39,8 +39,21 @@ export interface LookupEditPayload {
   usageNote?: string | null;
   /** Moves the lookup onto other words in the transcript (the explanation is kept). */
   positions?: TokenPosition[];
-  /** Hides the subtitle fix the AI suggested. */
-  dismissSubtitleFix?: true;
+  /** Sets the suggested subtitle fix, or clears it with null (not counted as an edit). */
+  subtitleFix?: SubtitleFix | null;
+}
+
+/** A re-query's result put in place of a saved lookup's content (`PATCH { replaceWith }`). */
+export interface LookupReplacement {
+  positions: TokenPosition[];
+  canonicalForm: string;
+  kind: LookupKind;
+  partOfSpeech: string | null;
+  explanation: string;
+  usageNote: string | null;
+  components: string[];
+  model: string | null;
+  subtitleFix: SubtitleFix | null;
 }
 
 /** A lookup listed in the pocket dictionary, with the video it came from. */

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { deleteLookup, LookupAuthError, updateLookup } from '@/lib/db/lookups';
-import type { LookupEditPayload } from '@/types/lookup';
+import { deleteLookup, LookupAuthError, replaceLookupResult, updateLookup } from '@/lib/db/lookups';
+import type { LookupEditPayload, LookupReplacement } from '@/types/lookup';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -17,8 +17,10 @@ function errorResponse(error: unknown) {
 export async function PATCH(request: Request, { params }: RouteContext) {
   try {
     const { id } = await params;
-    const body = (await request.json()) as LookupEditPayload;
-    const lookup = await updateLookup(id, body);
+    const body = (await request.json()) as LookupEditPayload & { replaceWith?: LookupReplacement };
+    const lookup = body.replaceWith
+      ? await replaceLookupResult(id, body.replaceWith)
+      : await updateLookup(id, body);
     return NextResponse.json({ lookup });
   } catch (error) {
     return errorResponse(error);

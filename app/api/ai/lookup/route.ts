@@ -2,11 +2,16 @@ import { NextResponse } from 'next/server';
 import { AI_FEATURE_DISABLED_ERROR, AI_FEATURES } from '@/lib/ai/features';
 import { lookupSelection } from '@/lib/ai/lookup';
 import { ClaudeCliError } from '@/lib/ai/claude-cli';
-import { createLookup, getVideoLookupContext, LookupAuthError } from '@/lib/db/lookups';
+import {
+  createLookup,
+  getVideoLookupContext,
+  LookupAuthError,
+  previewLookup,
+} from '@/lib/db/lookups';
 import { attachTokenText, parsePositions } from '@/lib/utils/subtitle-tokens';
 import { MAX_SELECTION_SEGMENT_SPAN, MAX_SELECTION_WORDS } from '@/lib/utils/selection-context';
 
-/** Looks up selected subtitle words with AI and saves the result. */
+/** Looks up selected subtitle words with AI and saves the result (or only returns it). */
 export async function POST(request: Request) {
   if (!AI_FEATURES.lookup) {
     return NextResponse.json(
@@ -20,6 +25,8 @@ export async function POST(request: Request) {
       positions?: unknown;
       locale?: unknown;
       modelId?: unknown;
+      /** false: return the result for comparison without saving it (re-query). */
+      save?: unknown;
     };
 
     if (typeof body.videoId !== 'string' || !body.videoId) {
@@ -61,6 +68,7 @@ export async function POST(request: Request) {
       modelId: typeof body.modelId === 'string' ? body.modelId : undefined,
     });
 
+    if (body.save === false) return NextResponse.json({ preview: previewLookup(result) });
     const lookup = await createLookup({ context, tokens: result.tokens, result });
     return NextResponse.json({ lookup });
   } catch (error) {

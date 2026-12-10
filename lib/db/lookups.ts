@@ -15,9 +15,10 @@ import {
   type DictionaryLookup,
   type LookupEditPayload,
   type LookupKind,
+  type LookupReplacement,
   type WordLookup,
 } from '@/types/lookup';
-import type { SubtitleFix } from '@/lib/utils/subtitle-fix';
+import { cleanSubtitleFix, type SubtitleFix } from '@/lib/utils/subtitle-fix';
 import type { TranscriptSegment } from '@/types/transcript';
 
 const LOOKUP_COLUMNS = [
@@ -302,10 +303,11 @@ export async function updateLookup(id: string, payload: LookupEditPayload): Prom
   const row = await getLookupRow(id, userId);
   if (!row) throw new Error('Lookup not found');
 
-  // Dismissing the subtitle fix alone is not an edit of the lookup.
+  // Setting or clearing the subtitle fix alone is not an edit of the lookup.
   const patch: Record<string, unknown> = { updated_at: nowIso() };
-  if (Object.keys(payload).some((key) => key !== 'dismissSubtitleFix')) patch.user_edited = 1;
-  if (payload.dismissSubtitleFix) patch.subtitle_fix = null;
+  if (Object.keys(payload).some((key) => key !== 'subtitleFix')) patch.user_edited = 1;
+  if (payload.subtitleFix !== undefined)
+    patch.subtitle_fix = subtitleFixColumn(payload.subtitleFix);
 
   const explanation = cleanText(payload.explanation, 4000);
   if (explanation !== undefined) {
@@ -354,6 +356,89 @@ export async function updateLookup(id: string, payload: LookupEditPayload): Prom
   const updated = await getLookupRow(id, userId);
   if (!updated) throw new Error('Lookup not found');
   return toWordLookup(updated);
+}
+
+/** The subtitle_fix column for a fix sent by the client (cleaned), or null. */
+function subtitleFixColumn(fix: unknown): string | null {
+  if (!fix || typeof fix !== 'object') return null;
+  const { wrong, correct } = fix as Record<string, unknown>;
+  const clean = cleanSubtitleFix(wrong, correct);
+  return clean ? toJson(clean) : null;
+}
+
+/**
+ * Puts a re-query's result in place of a saved lookup's content (the user chose it after
+ * comparing). Keeps the id and creation time; it is the AI's text again, so not user-edited.
+ */
+export async function replaceLookupResult(
+  id: string,
+  replacement: LookupReplacement,
+): Promise<WordLookup> {
+  const userId = await requireUserId();
+  const row = await getLookupRow(id, userId);
+  if (!row) throw new Error('Lookup not found');
+
+  const explanation = cleanText(replacement.explanation, 4000);
+  const canonicalForm = cleanText(replacement.canonicalForm, 200);
+  if (!explanation) throw new Error('Explanation cannot be empty');
+  if (!canonicalForm) throw new Error('Canonical form cannot be empty');
+  const kind = (LOOKUP_KINDS as readonly string[]).includes(replacement.kind)
+    ? replacement.kind
+    : row.kind;
+  const components = Array.isArray(replacement.components)
+    ? replacement.components.filter((c): c is string => typeof c === 'string').slice(0, 20)
+    : [];
+
+  const patch: Record<string, unknown> = {
+    ...(await relocateLookup(id, replacement.positions)),
+    canonical_form: canonicalForm,
+    kind,
+    part_of_speech: cleanText(replacement.partOfSpeech, 80) || null,
+    explanation,
+    usage_note: cleanText(replacement.usageNote, 2000) || null,
+    components: toJson(components),
+    model: cleanText(replacement.model, 120) || null,
+    subtitle_fix: subtitleFixColumn(replacement.subtitleFix),
+    user_edited: 0,
+    updated_at: nowIso(),
+    vocabulary_id: await ensureVocabulary(userId, { canonicalForm, kind, components, explanation }),
+  };
+
+  const columns = Object.keys(patch);
+  await run(
+    `UPDATE user_lookups SET ${columns.map((c) => `${c} = ?`).join(', ')}
+     WHERE id = ? AND user_id = ?`,
+    [...columns.map((c) => patch[c] as string | number | null), id, userId],
+  );
+  if (row.vocabulary_id && patch.vocabulary_id !== row.vocabulary_id) {
+    await deleteVocabularyIfOrphaned(userId, row.vocabulary_id);
+  }
+  const updated = await getLookupRow(id, userId);
+  if (!updated) throw new Error('Lookup not found');
+  return toWordLookup(updated);
+}
+
+/** A lookup result shown for comparison before anything is saved. */
+export function previewLookup(result: LookupResult): WordLookup {
+  return {
+    id: 'preview',
+    selectedText: result.selectedText,
+    tokens: result.tokens,
+    startTime: result.startTime,
+    endTime: result.endTime,
+    sentence: result.sentence,
+    canonicalForm: result.canonicalForm,
+    kind: result.kind,
+    partOfSpeech: result.partOfSpeech,
+    explanation: result.explanation,
+    usageNote: result.usageNote,
+    components: result.components,
+    forms: result.kind === 'word' ? getWordForms(result.canonicalForm) : [],
+    model: result.model,
+    userEdited: false,
+    createdAt: nowIso(),
+    subtitleFix: result.subtitleFix,
+  };
 }
 
 /** Removes a lexeme row no lookup refers to any more. */

@@ -1,6 +1,7 @@
 'use client';
 
 import type { useLineEdit } from '@/hooks/use-line-edit';
+import type { useLookupRequery } from '@/hooks/use-lookup-requery';
 import type { useSubtitleLookup } from '@/hooks/use-subtitle-lookup';
 import { applySubtitleFix, locateSubtitleFix } from '@/lib/utils/subtitle-fix';
 import type { TranscriptSegment } from '@/types/transcript';
@@ -17,21 +18,25 @@ export interface SubtitleFixAction {
 
 interface UseSubtitleFixOptions {
   lookup: ReturnType<typeof useSubtitleLookup>;
+  requery: ReturnType<typeof useLookupRequery>;
   segments: TranscriptSegment[];
   lineEdit: ReturnType<typeof useLineEdit>;
 }
 
 /**
- * The open lookup's suggested subtitle fix, while its wrong words are still in the line. Once
- * applied it goes away by itself; restoring the original words brings it back.
+ * The open lookup's suggested subtitle fix (while comparing a re-query, the new result's), while
+ * its wrong words are still in the line. Once applied it goes away by itself; restoring the
+ * original words brings it back. It is independent of which explanation is kept.
  */
 export function useSubtitleFix({
   lookup,
+  requery,
   segments,
   lineEdit,
 }: UseSubtitleFixOptions): SubtitleFixAction | null {
   const active = lookup.activeLookup;
-  const fix = active?.subtitleFix;
+  const previewFix = requery.preview?.subtitleFix ?? null;
+  const fix = previewFix ?? active?.subtitleFix;
   if (!active || !fix) return null;
   const at = locateSubtitleFix(segments, lookup.activeTokens, fix.wrong);
   if (!at) return null;
@@ -44,7 +49,8 @@ export function useSubtitleFix({
       await lineEdit.saveLine(at.s, text);
     },
     onDismiss: async () => {
-      await lookup.saveEdit(active.id, { dismissSubtitleFix: true });
+      if (previewFix) requery.dismissPreviewFix();
+      else await lookup.saveEdit(active.id, { subtitleFix: null });
     },
   };
 }
