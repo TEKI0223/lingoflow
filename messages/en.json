@@ -36,7 +36,6 @@
     "urlPlaceholder": "Paste a YouTube link...",
     "entryMode": {
       "watch": "Watch",
-      "scribe": "Scribe",
       "fill": "Fill"
     },
     "recentImports": "Shared Library",
@@ -77,15 +76,9 @@
     "dark": "Dark"
   },
   "studyRoom": {
-    "echoScribeMode": "Echo Scribe",
     "modeNavLabel": "Video mode",
     "back": "Back",
-    "showCC": "Show Subtitles",
-    "hideCC": "Hide Subtitles",
-    "ccHidden": "Blind Listen",
     "ccNoSubtitle": "No subtitle here",
-    "shortcutPause": "Pause & Type",
-    "shortcutResume": "Resume Playback",
     "canonicalForm": "Canonical / Root",
     "explanation": "Explanation",
     "saveFailed": "Failed to save. Please try again.",
@@ -129,18 +122,6 @@
     "uploadUnsupported": "Only .srt and .vtt subtitle files are supported for now.",
     "uploadParseFailed": "No valid subtitle cues were found. Check the timestamp format.",
     "uploadFailed": "Failed to save subtitles. Please try again."
-  },
-  "scribe": {
-    "title": "Echo Scribe",
-    "showCC": "Show Subtitles",
-    "hideCC": "Hide Subtitles",
-    "ccHidden": "Subtitles hidden — focus on listening",
-    "ccNoSubtitle": "No subtitle at this timestamp",
-    "shortcutPause": "Pause & Type",
-    "shortcutResume": "Resume Playback",
-    "editorMode": "ECHO SCRIBE MODE",
-    "editorHint": "⌘B to mark | Shift+Enter to resume",
-    "editorPlaceholder": "What did you hear? Press Enter to pause and start…"
   },
   "lookup": {
     "query": "Look up",

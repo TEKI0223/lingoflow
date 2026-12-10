@@ -2,12 +2,11 @@
 
 import type { HTMLAttributes, ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { Clapperboard, ChevronLeft, Headphones, PenLine } from 'lucide-react';
+import { Clapperboard, ChevronLeft, PenLine } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import {
   buildVideoModeHref,
   VIDEO_ENTRY_MODES,
-  type StudyMode,
   type VideoEntryMode,
 } from '@/lib/study-room/study-mode-routing';
 import { cn } from '@/lib/utils';
@@ -16,15 +15,12 @@ interface VideoSessionHeaderProps extends Omit<HTMLAttributes<HTMLElement>, 'tit
   videoId: string;
   title?: string | null;
   activeMode: VideoEntryMode;
-  /** In the study room, switching between its own modes happens without a page load. */
-  onStudyModeChange?: (mode: StudyMode) => void;
   actions?: ReactNode;
   trailing?: ReactNode;
 }
 
 const MODE_ICONS = {
   watch: Clapperboard,
-  scribe: Headphones,
   fill: PenLine,
 };
 
@@ -32,7 +28,6 @@ export function VideoSessionHeader({
   videoId,
   title,
   activeMode,
-  onStudyModeChange,
   actions,
   trailing,
   className,
@@ -41,7 +36,6 @@ export function VideoSessionHeader({
   const t = useTranslations('studyRoom');
   const labels = {
     watch: t('watchMode'),
-    scribe: t('echoScribeMode'),
     fill: t('fillMode'),
   };
 
@@ -60,18 +54,6 @@ export function VideoSessionHeader({
         : 'text-muted-foreground hover:bg-background hover:text-foreground',
     );
 
-    if (mode !== 'watch' && onStudyModeChange) {
-      return (
-        <button
-          key={mode}
-          type="button"
-          onClick={() => onStudyModeChange(mode)}
-          className={itemClass}
-        >
-          {content}
-        </button>
-      );
-    }
     return (
       <Link key={mode} href={buildVideoModeHref(videoId, mode)} className={itemClass}>
         {content}

@@ -36,7 +36,6 @@
     "urlPlaceholder": "粘贴 YouTube 链接...",
     "entryMode": {
       "watch": "看视频",
-      "scribe": "Scribe",
       "fill": "填词"
     },
     "recentImports": "共享视频库",
@@ -77,15 +76,9 @@
     "dark": "深色"
   },
   "studyRoom": {
-    "echoScribeMode": "Echo Scribe",
     "modeNavLabel": "视频模式",
     "back": "返回",
-    "showCC": "显示字幕",
-    "hideCC": "隐藏字幕",
-    "ccHidden": "盲听模式",
     "ccNoSubtitle": "无字幕",
-    "shortcutPause": "暂停并输入",
-    "shortcutResume": "继续播放",
     "canonicalForm": "词元 / 原形",
     "explanation": "释义",
     "saveFailed": "保存失败，请稍后重试。",
@@ -129,18 +122,6 @@
     "uploadUnsupported": "目前只支持 .srt 或 .vtt 字幕文件。",
     "uploadParseFailed": "没有解析到有效字幕，请检查时间轴格式。",
     "uploadFailed": "字幕保存失败，请重试。"
-  },
-  "scribe": {
-    "title": "Echo Scribe",
-    "showCC": "显示字幕",
-    "hideCC": "隐藏字幕",
-    "ccHidden": "字幕已隐藏，专注盲听中",
-    "ccNoSubtitle": "当前时间点无字幕",
-    "shortcutPause": "暂停并输入",
-    "shortcutResume": "继续播放",
-    "editorMode": "ECHO SCRIBE MODE",
-    "editorHint": "⌘B 标记 | Shift+Enter 完成",
-    "editorPlaceholder": "听到了什么？按 Enter 暂停并开始听写..."
   },
   "lookup": {
     "query": "查询",

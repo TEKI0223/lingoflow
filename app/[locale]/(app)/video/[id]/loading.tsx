@@ -2,7 +2,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 /**
  * Shown by Next.js while the video page Server Component is loading.
- * Matches the StudyRoom layout: header + two-column grid.
+ * Matches the FillRoom layout: header + two-column grid.
  */
 export default function VideoLoading() {
   return (

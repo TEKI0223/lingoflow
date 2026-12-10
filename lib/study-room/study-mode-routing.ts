@@ -1,20 +1,16 @@
-/** Modes inside the study room (left video, right exercise panel). */
-export type StudyMode = 'scribe' | 'fill';
-/** What a video link opens: watch mode, or one of the study-room modes. */
-export type VideoEntryMode = 'watch' | StudyMode;
+/** What a video link opens: watch mode, or the fill-in exercise. */
+export type VideoEntryMode = 'watch' | 'fill';
 /** The two watch-mode layouts: big video with overlaid lines, or video beside the full transcript. */
 export type WatchLayout = 'theater' | 'list';
 
-export const VIDEO_ENTRY_MODES: VideoEntryMode[] = ['watch', 'scribe', 'fill'];
+export const VIDEO_ENTRY_MODES: VideoEntryMode[] = ['watch', 'fill'];
 
-/** `?mode=` of a video page → a study-room mode, or null for watch mode (also old `cc` links). */
-export function parseStudyMode(mode: string | undefined | null): StudyMode | null {
-  return mode === 'scribe' || mode === 'fill' ? mode : null;
-}
-
-/** A saved or submitted entry mode. Old values (`cc`, `cinema`) and anything unknown open watch mode. */
+/**
+ * `?mode=` of a video page, or a saved entry mode. `fill` and the removed `scribe` open the
+ * fill-in exercise; anything else (old `cc` / `cinema` too) opens watch mode.
+ */
 export function parseVideoEntryMode(mode: string | undefined | null): VideoEntryMode {
-  return parseStudyMode(mode) ?? 'watch';
+  return mode === 'fill' || mode === 'scribe' ? 'fill' : 'watch';
 }
 
 export function parseWatchLayout(layout: string | undefined | null): WatchLayout {

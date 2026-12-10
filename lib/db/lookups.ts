@@ -139,7 +139,7 @@ export async function getVideoLookupContext(
 
 /**
  * Returns the user's lexeme row for a canonical form, creating it if needed.
- * Never overwrites an existing explanation (CC/Scribe mode reads it).
+ * Never overwrites an existing explanation.
  */
 async function ensureVocabulary(
   userId: string,

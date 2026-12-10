@@ -2,7 +2,7 @@
 
 import { Link } from '@/i18n/navigation';
 import { useState } from 'react';
-import { Clock, Clapperboard, Film, Headphones, PenLine, Play, Trash2 } from 'lucide-react';
+import { Clock, Clapperboard, Film, PenLine, Play, Trash2 } from 'lucide-react';
 import { formatTime } from '@/lib/utils/format';
 import { formatDistanceToNow } from 'date-fns';
 import { zhCN, ja, enUS, type Locale } from 'date-fns/locale';
@@ -47,7 +47,6 @@ const SOURCE_BADGE_STYLES: Record<string, string> = {
  */
 const ENTRY_MODE_ICONS = {
   watch: Clapperboard,
-  scribe: Headphones,
   fill: PenLine,
 };
 

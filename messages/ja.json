@@ -36,7 +36,6 @@
     "urlPlaceholder": "YouTube のリンクを貼り付け...",
     "entryMode": {
       "watch": "視聴",
-      "scribe": "Scribe",
       "fill": "穴埋め"
     },
     "recentImports": "共有ライブラリ",
@@ -77,15 +76,9 @@
     "dark": "ダーク"
   },
   "studyRoom": {
-    "echoScribeMode": "Echo Scribe",
     "modeNavLabel": "動画モード",
     "back": "戻る",
-    "showCC": "字幕を表示",
-    "hideCC": "字幕を非表示",
-    "ccHidden": "リスニングモード",
     "ccNoSubtitle": "字幕なし",
-    "shortcutPause": "一時停止して入力",
-    "shortcutResume": "再生する",
     "canonicalForm": "見出し語 / 原形",
     "explanation": "解説",
     "saveFailed": "保存に失敗しました。しばらくしてから再試行してください。",
@@ -129,18 +122,6 @@
     "uploadUnsupported": "現在対応している字幕ファイルは .srt と .vtt のみです。",
     "uploadParseFailed": "有効な字幕キューを解析できませんでした。タイムスタンプ形式を確認してください。",
     "uploadFailed": "字幕の保存に失敗しました。もう一度お試しください。"
-  },
-  "scribe": {
-    "title": "Echo Scribe",
-    "showCC": "字幕を表示",
-    "hideCC": "字幕を非表示",
-    "ccHidden": "字幕非表示—リスニングに集中",
-    "ccNoSubtitle": "この時間に字幕なし",
-    "shortcutPause": "一時停止して入力",
-    "shortcutResume": "再生する",
-    "editorMode": "ECHO SCRIBE MODE",
-    "editorHint": "⌘B でマーク | Shift+Enter で完了",
-    "editorPlaceholder": "何を聞きましたか？Enterで一時停止して記述を开始..."
   },
   "lookup": {
     "query": "調べる",

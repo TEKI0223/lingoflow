@@ -1,10 +1,10 @@
-import { StudyRoom } from '@/components/study-room/study-room';
+import { FillRoom } from '@/components/study-room/fill-room';
 import { WatchRoom } from '@/components/study-room/watch-room';
 import { listLookupsForVideo } from '@/lib/db/lookups';
 import { loadStudyVideoData } from '@/lib/study-room/study-video-data';
-import { parseStudyMode } from '@/lib/study-room/study-mode-routing';
+import { parseVideoEntryMode } from '@/lib/study-room/study-mode-routing';
 
-/** `/video/{id}` is watch mode; `?mode=scribe|fill` opens the study room. */
+/** `/video/{id}` is watch mode; `?mode=fill` opens the fill-in exercise. */
 export default async function VideoPage({
   params,
   searchParams,
@@ -14,19 +14,9 @@ export default async function VideoPage({
 }) {
   const { locale, id } = await params;
   const { mode, t } = await searchParams;
-  const studyMode = parseStudyMode(mode);
-
-  if (studyMode) {
+  if (parseVideoEntryMode(mode) === 'fill') {
     const { videoMeta, videoUrl, segments } = await loadStudyVideoData(id, locale);
-    return (
-      <StudyRoom
-        videoId={id}
-        videoMeta={videoMeta}
-        videoUrl={videoUrl}
-        segments={segments}
-        defaultMode={studyMode}
-      />
-    );
+    return <FillRoom videoId={id} videoMeta={videoMeta} videoUrl={videoUrl} segments={segments} />;
   }
 
   const startTime =
