@@ -15,6 +15,3 @@ export const PAUSE_DEBOUNCE_MS = 300;
 
 /** Delay before auto-resume after rewind in ms */
 export const AUTO_RESUME_DELAY_MS = 500;
-
-/** Supported video sources */
-export const SUPPORTED_SOURCES = ['youtube', 'bilibili'] as const;

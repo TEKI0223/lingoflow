@@ -31,13 +31,6 @@ export function parseVideoUrl(url: string): ParsedVideoUrl | null {
       }
     }
 
-    // Bilibili patterns
-    const biliPattern = /bilibili\.com\/video\/(BV[a-zA-Z0-9]+)/;
-    const biliMatch = trimmed.match(biliPattern);
-    if (biliMatch) {
-      return { source: 'bilibili', videoId: biliMatch[1], url: trimmed };
-    }
-
     return null;
   } catch {
     return null;

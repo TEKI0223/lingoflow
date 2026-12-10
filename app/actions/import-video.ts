@@ -52,11 +52,9 @@ export async function importVideo(
     runTranscriptionPipeline(source, videoId, 'en'),
   ]);
 
-  // ── 4. No subtitles → keep YouTube behavior, but allow Bilibili manual upload ──
+  // ── 4. No subtitles → nothing to study ────────────────────────────────────
   if (transcriptResult.source === 'failed' || transcriptResult.segments.length === 0) {
-    if (source !== 'bilibili') {
-      return { error: 'noSubtitles', field: 'url' };
-    }
+    return { error: 'noSubtitles', field: 'url' };
   }
 
   // ── 5. Persist video ───────────────────────────────────────────────────────
@@ -75,18 +73,15 @@ export async function importVideo(
     return { error: 'saveFailed' };
   }
 
-  // ── 5b. Persist transcript if available. Bilibili videos without CC can be
-  // completed later via manual subtitle upload from the study page.
-  if (transcriptResult.source !== 'failed' && transcriptResult.segments.length > 0) {
-    await upsertTranscript(
-      videoId,
-      'en',
-      transcriptResult.source,
-      transcriptResult.segments,
-      undefined,
-      transcriptResult.words,
-    );
-  }
+  // ── 5b. Persist transcript ────────────────────────────────────────────────
+  await upsertTranscript(
+    videoId,
+    'en',
+    transcriptResult.source,
+    transcriptResult.segments,
+    undefined,
+    transcriptResult.words,
+  );
 
   // ── 6. Redirect to study page ─────────────────────────────────────────────
   redirect(`/${locale}${buildVideoModeHref(videoId, entryMode)}`);

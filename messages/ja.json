@@ -45,16 +45,7 @@
   },
   "dashboard": {
     "importVideo": "動画をインポート",
-    "urlPlaceholder": "YouTubeまたはBilibiliのリンクを貼り付け...",
-    "urlImportTab": "オンラインリンク",
-    "localImportTab": "ローカル動画",
-    "chooseLocalVideo": "動画ファイルを選択",
-    "chooseLocalSubtitle": "字幕を選択（任意）",
-    "localImportHint": ".mp4 と .webm に対応。字幕は .srt または .vtt を選択でき、動画ページで後からアップロードすることもできます。",
-    "localVideoRequired": "先にローカル動画ファイルを選択してください。",
-    "localVideoUnsupported": "現在対応している動画ファイルは .mp4 と .webm のみです。",
-    "localSubtitleUnsupported": "現在対応している字幕ファイルは .srt と .vtt のみです。",
-    "localSubtitleParseFailed": "有効な字幕キューを解析できませんでした。タイムスタンプ形式を確認してください。",
+    "urlPlaceholder": "YouTube のリンクを貼り付け...",
     "entryMode": {
       "cc": "CC",
       "scribe": "Scribe",
@@ -68,14 +59,12 @@
     "importing": "インポート中...",
     "importingHint": "字幕を取得中です。数秒かかる場合があります...",
     "errorNoSubtitles": "この動画に字幕がありません。別の動画をお試しください。",
-    "errorInvalidUrl": "有効なYouTubeまたはBilibiliリンクを入力してください",
+    "errorInvalidUrl": "有効な YouTube のリンクを入力してください",
     "errorSaveFailed": "動画の保存に失敗しました。御再試ください。",
     "searchPlaceholder": "動画を検索...",
     "allSources": "すべてのソース",
     "source": {
-      "youtube": "YouTube",
-      "bilibili": "Bilibili",
-      "local": "ローカル"
+      "youtube": "YouTube"
     },
     "allChannels": "すべてのチャンネル",
     "showMoreChannels": "+{count} 件",

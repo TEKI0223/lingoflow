@@ -45,16 +45,7 @@
   },
   "dashboard": {
     "importVideo": "Import Video",
-    "urlPlaceholder": "Paste a YouTube or Bilibili link...",
-    "urlImportTab": "Online link",
-    "localImportTab": "Local video",
-    "chooseLocalVideo": "Choose video file",
-    "chooseLocalSubtitle": "Choose subtitles (optional)",
-    "localImportHint": "Supports .mp4 and .webm. Subtitles can be .srt or .vtt, or uploaded later from the video page.",
-    "localVideoRequired": "Choose a local video file first.",
-    "localVideoUnsupported": "Only .mp4 and .webm video files are supported for now.",
-    "localSubtitleUnsupported": "Only .srt and .vtt subtitle files are supported for now.",
-    "localSubtitleParseFailed": "No valid subtitle cues were found. Check the timestamp format.",
+    "urlPlaceholder": "Paste a YouTube link...",
     "entryMode": {
       "cc": "CC",
       "scribe": "Scribe",
@@ -68,14 +59,12 @@
     "importing": "Importing...",
     "importingHint": "Fetching subtitles, this may take a few seconds...",
     "errorNoSubtitles": "No subtitles available for this video. Try another one.",
-    "errorInvalidUrl": "Please enter a valid YouTube or Bilibili link",
+    "errorInvalidUrl": "Please enter a valid YouTube link",
     "errorSaveFailed": "Failed to save video. Please try again.",
     "searchPlaceholder": "Search videos...",
     "allSources": "All sources",
     "source": {
-      "youtube": "YouTube",
-      "bilibili": "Bilibili",
-      "local": "Local"
+      "youtube": "YouTube"
     },
     "allChannels": "All channels",
     "showMoreChannels": "+{count} more",

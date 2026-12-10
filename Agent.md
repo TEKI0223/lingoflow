@@ -4,7 +4,7 @@
 
 ## 项目是什么
 
-个人用的英语学习工具：导入 YouTube / Bilibili / 本地视频，围绕字幕做精听、跟读、填词和积累词汇。学习模式有 CC 字幕、Echo Scribe（听写）、填词、字幕剧场；剧场里可以选词查询，查过的词都进“随手词典”（全局，按 D 打开）。
+个人用的英语学习工具：导入 YouTube 视频，围绕字幕做精听、跟读、填词和积累词汇（B 站和本地视频 12-10 已删除：资源少、画质和字幕都难拿；“视频来源”这一层接口保留，见 `types/video.ts`）。学习模式有 CC 字幕、Echo Scribe（听写）、填词、字幕剧场；剧场里可以选词查询，查过的词都进“随手词典”（全局，按 D 打开）。
 
 - 服务对象是单个学习者（家里人各用一个账号），优先考虑沉浸感、复习效率和长期积累。不要做成营销页、课程平台或企业 SaaS 风格；学习室是高密度的工具界面。
 - 学习对象是英文视频和英文字幕；界面有中文、英文、日文三种语言。
@@ -13,7 +13,7 @@
 ## 运行环境（重要）
 
 - **只在用户自己的电脑上运行，不部署。** YouTube 会拦截云服务器（例如 Vercel）的字幕请求，AI 查询也走本机的 Claude CLI。可以放心依赖本机文件、本机 CLI 和本地数据库。
-- 数据库是本地 SQLite 文件 `.local/lingoflow.db`，通过 libSQL 访问（不进 git）。应用已不再连接 Supabase，旧数据只读导入过一次（`npm run db:import`）。
+- 数据库是本地 SQLite 文件 `.local/lingoflow.db`，通过 libSQL 访问（不进 git）。以前用 Supabase，12-10 已迁移完并删掉相关代码（导入脚本在 git 历史 `fe1d730` 里）。
 - **没有密码。** 开始页选用户，用户 id 存在 cookie `lingo-user` 里。当前用户只能从 `lib/auth/current-user.ts` 取，以后要加真正的登录也只改这里。
 - `proxy.ts` 会拒绝本机和局域网以外的地址，但 `X-Forwarded-For` 可以伪造，所以真正起保护作用的是监听地址：`npm start` / `npm run dev` 只监听 127.0.0.1；`start:lan` / `dev:lan` 只监听 IPv4（在路由器 NAT 后面）。不要改成 `::`，这台机器有公网 IPv6。
 - **在公共 Wi-Fi 上只用 `npm start`，不要用 `start:lan`**：同一网络里的人没有密码也能读写所有数据。
@@ -27,8 +27,6 @@
 - `LINGOFLOW_BACKUP_DIR`：备份目录，设为 `off` 关闭备份。
 - `CLAUDE_CLI_PATH`：Claude CLI 不在 PATH 里时填它的路径。
 - `GEMINI_API_KEY`、`OPENAI_API_KEY`、`DEEPSEEK_API_KEY`：只在选用对应模型时需要。
-- `BILIBILI_COOKIE`：只在 B 站字幕需要登录时才用。
-- `NEXT_PUBLIC_SUPABASE_URL`、`SUPABASE_SERVICE_ROLE_KEY`：只有导入脚本用。
 
 文档里只写变量名和用途，不写真实的 secret、cookie 或 token。新增变量时，同步更新 `.env.example` 和这里。
 
@@ -46,8 +44,8 @@
 - SQLite 约定：id 是 UUID 文本，时间是 ISO-8601 UTC 文本，JSON 和数组存成 JSON 文本，布尔值用 0/1。SQL 一律用 `?` 传参，不要拼接用户输入。数据库访问都放在 `lib/db`。
 - 字幕里词的位置统一用 `{s, w, t}` 表示（第几行、行内第几个词、原文），规则在 `lib/utils/subtitle-tokens.ts`。重新切句（`lib/db/resegment.ts`）时，已保存的选词和查询位置要跟着迁移。
 - 字幕质量：`subtitle-raw` < `subtitle-aligned`（用 YouTube 的逐词时间重新切句，YouTube 自动字幕默认就是这种）< `subtitle-enhanced`（AI 润色过）。读取时取质量最高的一份，写入时不能用低质量的覆盖高质量的。
-- 不要假设每个视频都有字幕：B 站和本地视频可能要等用户上传字幕后才完整。
-- 新增视频来源时要一起改这些地方：`types/video.ts`、URL 解析、metadata 获取、字幕获取、播放器 provider、dashboard 标签，以及 `videos.source_type` 的 CHECK 约束（加新迁移）。
+- 没有字幕的视频导入时会被拒绝；学习页在字幕为空时显示“上传字幕”作为兜底。
+- 新增视频来源：扩展 `types/video.ts` 的 `VideoSourceType`，按编译器报错补齐 provider、URL 解析、metadata、字幕获取（各处都是 `switch`），再加 dashboard 标签文案。`videos.source_type` 的 CHECK 现在允许 youtube / bilibili / local，超出时加迁移。
 
 ## 写代码的规则
 
@@ -67,5 +65,5 @@
 - 开发验证用 `.claude/launch.json` 里的 `lingoflow-dev`（3100 端口）。用户自己的服务一般跑在 3000 端口、使用 `.next`：**不要往 `.next` 里 build。** 要验证生产构建时，临时把 `distDir` 改成 `.next-verify`，构建完恢复 `next.config.ts` 和 `tsconfig.json`（build 会改写后者），再删掉临时目录。
 - 真实的 AI 查询会消耗用户的 Claude 额度。能用拦截 fetch 或直接调 API 验证的，就尽量少查。测试产生的查询、词条和标注要删掉。
 - 仓库里可能有用户自己没提交的改动，不要回滚它们。
-- `wip/` 是只留在本地的工作文档（不进 git）：`README.md` 是索引，`inbox.md` 是用户随手记的问题和想法，`topics/` 是进行中的话题，`archive/` 是已经做完的话题。开始做一个话题前先看对应的文件，做完后更新它的状态。
+- `wip/` 是只留在本地的工作文档（不进 git）：**`plan.md` 是开发计划（做什么、什么顺序、做到哪），用户问“接下来做什么”时先看它，做完一项要更新它**；`README.md` 是索引，`inbox.md` 是用户随手记的问题和想法，`topics/` 是进行中的话题，`archive/` 是已经做完的话题。开始做一个话题前先看对应的文件，做完后更新它的状态。
 - `TODO.md` 是开发者的个人想法，不需要参考。

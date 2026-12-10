@@ -15,8 +15,6 @@ import type { CcSelection, TranscriptSegment } from '@/types/transcript';
 import type { VideoSourceType } from '@/types/video';
 
 const YT_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
-const BILI_BV_RE = /^BV[a-zA-Z0-9]+$/;
-const LOCAL_ID_RE = /^local-[a-f0-9-]+$/i;
 
 interface DBVideo {
   id: string;
@@ -105,8 +103,6 @@ async function getVideoFromDB(videoExtId: string): Promise<{
 
 function inferVideoSource(id: string): VideoSourceType | null {
   if (YT_ID_RE.test(id)) return 'youtube';
-  if (BILI_BV_RE.test(id)) return 'bilibili';
-  if (LOCAL_ID_RE.test(id)) return 'local';
   return null;
 }
 
@@ -142,10 +138,6 @@ export async function loadStudyVideoData(id: string, locale: string): Promise<St
     };
   }
 
-  if (sourceType === 'local') {
-    notFound();
-  }
-
   const [videoMeta, result] = await Promise.all([
     fetchVideoMeta(sourceType, id),
     runTranscriptionPipeline(sourceType, id, 'en'),
@@ -157,10 +149,7 @@ export async function loadStudyVideoData(id: string, locale: string): Promise<St
 
   return {
     videoMeta,
-    videoUrl:
-      sourceType === 'bilibili'
-        ? `https://www.bilibili.com/video/${id}`
-        : `https://www.youtube.com/watch?v=${id}`,
+    videoUrl: `https://www.youtube.com/watch?v=${id}`,
     segments: result.segments,
     transcriptSource: result.source,
     definitions,

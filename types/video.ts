@@ -1,4 +1,12 @@
-export type VideoSourceType = 'youtube' | 'bilibili' | 'local';
+/**
+ * Where a video comes from. Only YouTube for now (Bilibili and local files
+ * were removed on 2026-12-10). To add a source, extend this union and follow
+ * the compiler: provider (lib/video-providers), URL parsing
+ * (lib/utils/url-parser.ts), metadata (lib/utils/video-meta.ts), subtitles
+ * (lib/services/subtitle-fetcher.ts), plus a migration widening the
+ * videos.source_type CHECK if the new value is not already allowed.
+ */
+export type VideoSourceType = 'youtube';
 
 export interface VideoSource {
   type: VideoSourceType;

@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { VideoCard, type VideoCardData } from '@/components/video/video-card';
 import { deleteVideo, fetchVideosPage } from '@/app/actions/videos';
-import { deleteLocalVideo } from '@/lib/utils/local-media-store';
 import { parseVideoEntryMode, type VideoEntryMode } from '@/lib/study-room/study-mode-routing';
 
 const PAGE_SIZE = 24;
@@ -95,9 +94,6 @@ export function DashboardVideoLibrary({ videos: initialVideos }: DashboardVideoL
         return;
       }
 
-      if (target.source_type === 'local') {
-        await deleteLocalVideo(target.video_ext_id).catch(() => undefined);
-      }
       setAllVideos((prev) => prev.filter((video) => video.id !== target.id));
       setDeleteTarget(null);
       setDeleteError(null);
@@ -241,8 +237,8 @@ export function DashboardVideoLibrary({ videos: initialVideos }: DashboardVideoL
             </div>
           </div>
 
-          {/* ── Source Pills ── */}
-          {sources.length > 0 && (
+          {/* ── Source Pills (only worth showing with more than one source) ── */}
+          {sources.length > 1 && (
             <div className="flex flex-wrap gap-2 mb-3">
               <button
                 onClick={() => setSelectedSource(null)}

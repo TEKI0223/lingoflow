@@ -24,7 +24,7 @@ export interface PipelineResult {
  * Transcription pipeline (DB agnostic). No AI runs here: AI enhancement is a
  * manual action in the study room.
  *
- *   1. Fetch subtitles (YouTube / Bilibili).
+ *   1. Fetch subtitles (YouTube).
  *   2. If the track is YouTube ASR, the fetcher also returns per-word timings;
  *      re-cut those into sentence segments in code ('subtitle-aligned').
  *      Otherwise keep the fetched cues ('subtitle-raw').
