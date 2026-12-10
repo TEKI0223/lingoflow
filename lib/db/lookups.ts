@@ -20,6 +20,7 @@ import {
   type WordLookup,
 } from '@/types/lookup';
 import { cleanSubtitleFix, type SubtitleFix } from '@/lib/utils/subtitle-fix';
+import { cleanCollocations, type Collocation } from '@/lib/utils/collocations';
 import type { TranscriptSegment } from '@/types/transcript';
 
 const LOOKUP_COLUMNS = [
@@ -34,6 +35,7 @@ const LOOKUP_COLUMNS = [
   'part_of_speech',
   'explanation',
   'usage_note',
+  'collocations',
   'components',
   'model',
   'user_edited',
@@ -56,6 +58,7 @@ interface LookupRow {
   part_of_speech: string | null;
   explanation: string;
   usage_note: string | null;
+  collocations: string;
   components: string;
   model: string | null;
   user_edited: number;
@@ -86,6 +89,7 @@ function toWordLookup(row: LookupRow): WordLookup {
     partOfSpeech: row.part_of_speech,
     explanation: row.explanation,
     usageNote: row.usage_note,
+    collocations: parseJson<Collocation[]>(row.collocations, []),
     components: parseJson<string[]>(row.components, []),
     forms: row.kind === 'word' ? getWordForms(row.canonical_form) : [],
     model: row.model,
@@ -236,8 +240,8 @@ export async function createLookup(params: {
     `INSERT INTO user_lookups (
        id, user_id, video_id, transcript_id, vocabulary_id, selected_text, tokens, start_time,
        end_time, sentence, context_before, context_after, canonical_form, kind, part_of_speech,
-       explanation, usage_note, components, model, locale, subtitle_fix, question)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       explanation, usage_note, collocations, components, model, locale, subtitle_fix, question)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       userId,
@@ -256,6 +260,7 @@ export async function createLookup(params: {
       result.partOfSpeech,
       result.explanation,
       result.usageNote,
+      toJson(result.collocations),
       toJson(result.components),
       result.model,
       result.locale,
@@ -321,6 +326,9 @@ export async function updateLookup(id: string, payload: LookupEditPayload): Prom
   }
   if (payload.usageNote !== undefined) {
     patch.usage_note = cleanText(payload.usageNote, 2000) || null;
+  }
+  if (payload.collocations !== undefined) {
+    patch.collocations = toJson(cleanCollocations(payload.collocations));
   }
   if (payload.partOfSpeech !== undefined) {
     patch.part_of_speech = cleanText(payload.partOfSpeech, 80) || null;
@@ -404,6 +412,7 @@ export async function replaceLookupResult(
     part_of_speech: cleanText(replacement.partOfSpeech, 80) || null,
     explanation,
     usage_note: cleanText(replacement.usageNote, 2000) || null,
+    collocations: toJson(cleanCollocations(replacement.collocations)),
     components: toJson(components),
     model: cleanText(replacement.model, 120) || null,
     subtitle_fix: subtitleFixColumn(replacement.subtitleFix),
@@ -440,6 +449,7 @@ export function previewLookup(result: LookupResult): WordLookup {
     partOfSpeech: result.partOfSpeech,
     explanation: result.explanation,
     usageNote: result.usageNote,
+    collocations: result.collocations,
     components: result.components,
     forms: result.kind === 'word' ? getWordForms(result.canonicalForm) : [],
     model: result.model,

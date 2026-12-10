@@ -154,6 +154,8 @@
     "partOfSpeech": "品詞",
     "explanation": "意味",
     "usageNote": "用法",
+    "collocations": "よく使う組み合わせ",
+    "collocationsHint": "1行に1つ：フレーズ — 意味",
     "forms": "語形",
     "model": "モデル",
     "edited": "編集済み",
@@ -209,7 +211,7 @@
     "minimize": "右端にしまう",
     "shortcutHint": "D 開く/閉じる · Esc しまう",
     "entriesCount": "{count} 語",
-    "searchPlaceholder": "見出し語・語形・意味で検索",
+    "searchPlaceholder": "見出し語・語形・組み合わせ・意味で検索",
     "clearSearch": "検索をクリア",
     "groups": {
       "recent": "最近",

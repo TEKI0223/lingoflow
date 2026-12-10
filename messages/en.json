@@ -154,6 +154,8 @@
     "partOfSpeech": "Part of speech",
     "explanation": "Meaning",
     "usageNote": "Usage",
+    "collocations": "Collocations",
+    "collocationsHint": "One per line: phrase — meaning",
     "forms": "Forms",
     "model": "Model",
     "edited": "Edited",
@@ -209,7 +211,7 @@
     "minimize": "Tuck to the right",
     "shortcutHint": "D open/close · Esc tuck away",
     "entriesCount": "{count, plural, one {# entry} other {# entries}}",
-    "searchPlaceholder": "Search headwords, forms, or meanings",
+    "searchPlaceholder": "Search headwords, forms, collocations, or meanings",
     "clearSearch": "Clear search",
     "groups": {
       "recent": "Recent",

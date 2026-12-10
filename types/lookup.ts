@@ -1,3 +1,4 @@
+import type { Collocation } from '@/lib/utils/collocations';
 import type { SubtitleFix } from '@/lib/utils/subtitle-fix';
 import type { SelectedToken, TokenPosition } from '@/lib/utils/subtitle-tokens';
 
@@ -20,6 +21,8 @@ export interface WordLookup {
   partOfSpeech: string | null;
   explanation: string;
   usageNote: string | null;
+  /** Common expressions built on it, given only when really common. */
+  collocations: Collocation[];
   /** Lemmas of the words making up the expression. */
   components: string[];
   /** Known inflected forms of the canonical form (single words only). */
@@ -42,6 +45,7 @@ export interface LookupEditPayload {
   partOfSpeech?: string | null;
   explanation?: string;
   usageNote?: string | null;
+  collocations?: Collocation[];
   question?: string | null;
   /** Moves the lookup onto other words in the transcript (the explanation is kept). */
   positions?: TokenPosition[];
@@ -57,6 +61,7 @@ export interface LookupReplacement {
   partOfSpeech: string | null;
   explanation: string;
   usageNote: string | null;
+  collocations: Collocation[];
   components: string[];
   model: string | null;
   subtitleFix: SubtitleFix | null;

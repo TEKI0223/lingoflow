@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { Loader2, Pencil, Play, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { formatCollocationLines, parseCollocationLines } from '@/lib/utils/collocations';
 import { formatTime } from '@/lib/utils/format';
 import { editLookup, removeLookup } from '@/lib/api/lookups';
 import { normalizeText } from '@/lib/dictionary/entries';
@@ -66,6 +67,7 @@ export function OccurrenceCard({ lookup, onJump }: OccurrenceCardProps) {
     partOfSpeech: '',
     explanation: '',
     usageNote: '',
+    collocations: '',
     question: '',
   });
 
@@ -76,6 +78,7 @@ export function OccurrenceCard({ lookup, onJump }: OccurrenceCardProps) {
       partOfSpeech: lookup.partOfSpeech ?? '',
       explanation: lookup.explanation,
       usageNote: lookup.usageNote ?? '',
+      collocations: formatCollocationLines(lookup.collocations),
       question: lookup.question ?? '',
     });
     setError(null);
@@ -88,7 +91,10 @@ export function OccurrenceCard({ lookup, onJump }: OccurrenceCardProps) {
     setBusy(true);
     setError(null);
     try {
-      await editLookup(lookup.id, draft);
+      await editLookup(lookup.id, {
+        ...draft,
+        collocations: parseCollocationLines(draft.collocations),
+      });
       setEditing(false);
     } catch (err) {
       setError(`${tl('saveFailed')}: ${err instanceof Error ? err.message : String(err)}`);
@@ -250,6 +256,16 @@ export function OccurrenceCard({ lookup, onJump }: OccurrenceCardProps) {
               onChange={(e) => setDraft((d) => ({ ...d, explanation: e.target.value }))}
               rows={3}
               autoFocus
+              className={cn(fieldClass, 'resize-y')}
+            />
+          </label>
+          <label className="block space-y-0.5">
+            <span className="text-[11px] text-muted-foreground">{tl('collocations')}</span>
+            <textarea
+              value={draft.collocations}
+              onChange={(e) => setDraft((d) => ({ ...d, collocations: e.target.value }))}
+              rows={2}
+              placeholder={tl('collocationsHint')}
               className={cn(fieldClass, 'resize-y')}
             />
           </label>

@@ -41,13 +41,33 @@ export function LookupQuestion({ question, className }: { question: string; clas
   );
 }
 
-/** A lookup's question, explanation, usage note and word forms. */
+/** Common expressions built on the looked-up word, "phrase meaning" one per line. */
+export function CollocationList({ lookup }: { lookup: WordLookup }) {
+  const t = useTranslations('lookup');
+  if (lookup.collocations.length === 0) return null;
+  return (
+    <div className="text-xs leading-relaxed">
+      <p className="text-white/45">{t('collocations')}</p>
+      <ul>
+        {lookup.collocations.map((c) => (
+          <li key={c.phrase}>
+            <span className="font-medium text-indigo-100">{c.phrase}</span>
+            {c.meaning && <span className="ml-2 text-white/65">{c.meaning}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** A lookup's question, explanation, collocations, usage note and word forms. */
 export function LookupBody({ lookup }: { lookup: WordLookup }) {
   const t = useTranslations('lookup');
   return (
     <>
       {lookup.question && <LookupQuestion question={lookup.question} />}
       <p className="whitespace-pre-wrap leading-relaxed text-white/95">{lookup.explanation}</p>
+      <CollocationList lookup={lookup} />
       {lookup.usageNote && (
         <p className="whitespace-pre-wrap text-xs leading-relaxed text-white/70">
           <span className="mr-1 text-white/45">{t('usageNote')}</span>

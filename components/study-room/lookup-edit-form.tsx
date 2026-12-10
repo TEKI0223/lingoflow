@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { formatCollocationLines, parseCollocationLines } from '@/lib/utils/collocations';
 import {
   LOOKUP_KINDS,
   MAX_QUESTION_LENGTH,
@@ -35,6 +36,7 @@ export function LookupEditForm({ lookup, onSave, onClose }: LookupEditFormProps)
     partOfSpeech: lookup.partOfSpeech ?? '',
     explanation: lookup.explanation,
     usageNote: lookup.usageNote ?? '',
+    collocations: formatCollocationLines(lookup.collocations),
     question: lookup.question ?? '',
   });
 
@@ -44,7 +46,7 @@ export function LookupEditForm({ lookup, onSave, onClose }: LookupEditFormProps)
     setBusy(true);
     setError(null);
     try {
-      await onSave(draft);
+      await onSave({ ...draft, collocations: parseCollocationLines(draft.collocations) });
       onClose();
     } catch (err) {
       setError(`${t('saveFailed')}: ${err instanceof Error ? err.message : String(err)}`);
@@ -110,6 +112,16 @@ export function LookupEditForm({ lookup, onSave, onClose }: LookupEditFormProps)
             onChange={(e) => setDraft((d) => ({ ...d, explanation: e.target.value }))}
             rows={3}
             autoFocus
+            className={cn(fieldClass, 'resize-y')}
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className="text-[11px] text-white/50">{t('collocations')}</span>
+          <textarea
+            value={draft.collocations}
+            onChange={(e) => setDraft((d) => ({ ...d, collocations: e.target.value }))}
+            rows={2}
+            placeholder={t('collocationsHint')}
             className={cn(fieldClass, 'resize-y')}
           />
         </label>

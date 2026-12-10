@@ -9,8 +9,12 @@ import {
 } from '@/lib/utils/selection-context';
 import { getWordTokens, normalizeToken, type SelectedToken } from '@/lib/utils/subtitle-tokens';
 import { cleanSubtitleFix, locateSubtitleFix, type SubtitleFix } from '@/lib/utils/subtitle-fix';
+import { cleanCollocations, type Collocation } from '@/lib/utils/collocations';
 import { LOOKUP_KINDS, MAX_QUESTION_LENGTH, type LookupKind } from '@/types/lookup';
 import type { TranscriptSegment } from '@/types/transcript';
+
+/** Most collocations asked of the AI per item. */
+const MAX_AI_COLLOCATIONS = 3;
 
 const LANGUAGE_NAMES: Record<string, string> = {
   zh: 'Simplified Chinese (简体中文)',
@@ -27,6 +31,15 @@ const ITEM_SCHEMA = {
     part_of_speech: { type: 'string' },
     explanation: { type: 'string' },
     usage_note: { type: 'string' },
+    collocations: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { phrase: { type: 'string' }, meaning: { type: 'string' } },
+        required: ['phrase', 'meaning'],
+        additionalProperties: false,
+      },
+    },
     components: { type: 'array', items: { type: 'string' } },
   },
   required: [
@@ -36,6 +49,7 @@ const ITEM_SCHEMA = {
     'part_of_speech',
     'explanation',
     'usage_note',
+    'collocations',
     'components',
   ],
   additionalProperties: false,
@@ -58,6 +72,7 @@ interface LookupModelItem {
   part_of_speech: string;
   explanation: string;
   usage_note: string;
+  collocations: unknown;
   components: string[];
   expression_words: string[];
 }
@@ -95,6 +110,7 @@ export interface LookupResult {
   partOfSpeech: string | null;
   explanation: string;
   usageNote: string | null;
+  collocations: Collocation[];
   components: string[];
   /** A likely transcription error the AI noticed in the lookup's line(s). */
   subtitleFix: SubtitleFix | null;
@@ -142,7 +158,8 @@ Explain the selected words in THIS specific context. Return a JSON object with:
   - kind: "word" for a single word; "phrasal_verb" for verb + particle(s); "idiom" for a fixed expression whose meaning is not literal; "phrase" for any other multi-word collocation.
   - part_of_speech: the part of speech in this context, in English (e.g. "verb", "noun", "adjective"); for multi-word expressions describe the role (e.g. "verb phrase").
   - explanation: 1–3 short sentences in ${targetLanguage}. Give the meaning in this context, then a natural ${targetLanguage} equivalent. Do not give unrelated dictionary senses. If the learner asked a question, the explanation of the item it is about (of each item, if it is about several) must also answer it directly and specifically (it may then run to about 5 sentences); stay on this context.
-  - usage_note: optional, 1 short sentence in ${targetLanguage}: a useful collocation or note on register/tone. Use an empty string if there is nothing worth adding.
+  - usage_note: optional, 1 short sentence in ${targetLanguage} on register, tone or how it differs from a close synonym. Do not list collocations here. Use an empty string if there is nothing worth adding.
+  - collocations: common expressions built on this word or expression that a learner would really meet, e.g. for "formidable": "a formidable opponent". At most ${MAX_AI_COLLOCATIONS}, most common first; each with phrase (English, in its usual form, with "sb"/"sth" for open slots) and meaning (a short ${targetLanguage} gloss, a few words). Only very frequent, useful ones: an empty array is the normal answer for most words and for idioms or phrasal verbs, and never pad the list. Do not repeat the expression this item explains.
   - components: the lemmas of the meaningful words in the expression, lowercase (e.g. "ran out of" → ["run", "out", "of"]; "running" → ["run"]).
 - subtitle_error and subtitle_correction: only when you are confident the subtitle line(s) with the bold words contain a transcription mistake, i.e. words that were clearly misheard or misspelled by the captioning (e.g. "liazes" for "liaises", "quin tilions" for "quintillions", "their" for "there"). Put the wrong words in subtitle_error, copied exactly as they appear in that line, consecutive and as few as possible, and what was actually said in subtitle_correction. Do not report punctuation, capitalization, filler words, the speaker's own grammar, or style. When the mistake is in a selected expression, still explain what was actually said. Otherwise use empty strings for both.`;
 }
@@ -237,6 +254,7 @@ export async function lookupSelection(input: LookupInput): Promise<LookupResult[
       partOfSpeech: item.part_of_speech?.trim() || null,
       explanation: item.explanation.trim(),
       usageNote: item.usage_note?.trim() || null,
+      collocations: cleanCollocations(item.collocations, MAX_AI_COLLOCATIONS),
       components,
       // Keep a subtitle fix only on results whose line(s) really contain its wrong words.
       subtitleFix: fix && locateSubtitleFix(segments, itemTokens, fix.wrong) ? fix : null,

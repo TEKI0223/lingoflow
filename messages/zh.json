@@ -154,6 +154,8 @@
     "partOfSpeech": "词性",
     "explanation": "释义",
     "usageNote": "用法",
+    "collocations": "常用搭配",
+    "collocationsHint": "一行一个：搭配 — 意思",
     "forms": "词形",
     "model": "模型",
     "edited": "已修改",
@@ -209,7 +211,7 @@
     "minimize": "收起到右侧",
     "shortcutHint": "D 打开/收起 · Esc 收起",
     "entriesCount": "{count} 个词条",
-    "searchPlaceholder": "搜索原形、词形或释义",
+    "searchPlaceholder": "搜索原形、词形、搭配或释义",
     "clearSearch": "清除搜索",
     "groups": {
       "recent": "最近",

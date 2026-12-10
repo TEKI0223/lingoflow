@@ -87,6 +87,7 @@ export function useLookupRequery({ lookup, videoId, locale }: UseLookupRequeryOp
       partOfSpeech: next.partOfSpeech,
       explanation: next.explanation,
       usageNote: next.usageNote,
+      collocations: next.collocations,
       components: next.components,
       model: next.model,
       subtitleFix: next.subtitleFix,

@@ -1,3 +1,4 @@
+import { collocationKey, mergeCollocations, type Collocation } from '@/lib/utils/collocations';
 import type { DictionaryLookup, LookupKind } from '@/types/lookup';
 
 /** One headword in the pocket dictionary: every lookup sharing a canonical form. */
@@ -12,6 +13,8 @@ export interface DictionaryEntry {
   seenAs: string[];
   /** Lemmas of the words making up a multi-word expression. */
   components: string[];
+  /** Collocations from every occurrence, newest first, each phrase once. */
+  collocations: Collocation[];
   /** Newest first. */
   occurrences: DictionaryLookup[];
   latestAt: string;
@@ -68,6 +71,7 @@ export function buildEntries(lookups: DictionaryLookup[]): DictionaryEntry[] {
       forms: [...forms],
       seenAs: [...seenAs],
       components: [...components],
+      collocations: mergeCollocations(occurrences.map((o) => o.collocations ?? [])),
       occurrences,
       latestAt: latest.createdAt,
       videoCount: new Set(occurrences.map((o) => o.videoExtId)).size,
@@ -77,8 +81,8 @@ export function buildEntries(lookups: DictionaryLookup[]): DictionaryEntry[] {
 }
 
 /**
- * Entries matching a search, best first: exact headword or form, then prefix,
- * then substring of headword/forms/selected text, then a match in an explanation.
+ * Entries matching a search, best first: exact headword or form, then prefix, then substring of
+ * headword/forms/selected text or a collocation, then a match in an explanation or meaning.
  */
 export function searchEntries(entries: DictionaryEntry[], query: string): DictionaryEntry[] {
   const q = normalizeText(query);
@@ -92,13 +96,15 @@ export function searchEntries(entries: DictionaryEntry[], query: string): Dictio
     if (q && words.includes(q)) score = 4;
     else if (q && words.some((w) => w.startsWith(q))) score = 3;
     else if (q && words.some((w) => w.includes(q))) score = 2;
+    else if (q && entry.collocations.some((c) => collocationKey(c.phrase).includes(q))) score = 2;
     else if (
       raw &&
-      entry.occurrences.some(
+      (entry.occurrences.some(
         (o) =>
           o.explanation.toLowerCase().includes(raw) ||
           (o.usageNote ?? '').toLowerCase().includes(raw),
-      )
+      ) ||
+        entry.collocations.some((c) => c.meaning.toLowerCase().includes(raw)))
     ) {
       score = 1;
     }

@@ -185,4 +185,10 @@ export const MIGRATIONS: Migration[] = [
     // The learner's own question sent with the lookup; the explanation answers it.
     statements: [`ALTER TABLE user_lookups ADD COLUMN question TEXT`],
   },
+  {
+    version: 5,
+    name: 'collocations of a lookup',
+    // Common expressions built on the looked-up word: [{"phrase", "meaning"}, ...] (JSON).
+    statements: [`ALTER TABLE user_lookups ADD COLUMN collocations TEXT NOT NULL DEFAULT '[]'`],
+  },
 ];

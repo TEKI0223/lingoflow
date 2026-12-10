@@ -27,6 +27,7 @@ export function DictionaryEntryDetail({
 }: DictionaryEntryDetailProps) {
   const t = useTranslations('dictionary');
   const tKinds = useTranslations('lookup.kinds');
+  const tLookup = useTranslations('lookup');
   const { containedIn, parts } = useMemo(() => relatedEntries(entry, entries), [entry, entries]);
 
   const chip = (other: DictionaryEntry) => (
@@ -70,6 +71,19 @@ export function DictionaryEntryDetail({
           <span className="mr-1 opacity-70">{t('seenAs')}</span>
           {entry.seenAs.join(' · ')}
         </p>
+      )}
+      {entry.collocations.length > 0 && (
+        <div className="mt-2 text-xs leading-relaxed">
+          <p className="text-muted-foreground opacity-70">{tLookup('collocations')}</p>
+          <ul>
+            {entry.collocations.map((c) => (
+              <li key={c.phrase}>
+                <span className="font-medium">{c.phrase}</span>
+                {c.meaning && <span className="ml-2 text-muted-foreground">{c.meaning}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       <p className="mb-2 mt-3 text-[11px] text-muted-foreground">
