@@ -121,8 +121,7 @@ function tokensMatch(segments: TranscriptSegment[], tokens: SelectedToken[]): bo
 
 /**
  * Re-finds a saved selection in the current transcript. Positions are used as-is
- * when the words still match; otherwise (e.g. after subtitles were re-enhanced
- * or re-uploaded) a contiguous selection is searched for near its saved time.
+ * when the words still match; otherwise (e.g. after subtitles were re-uploaded) a contiguous selection is searched for near its saved time.
  */
 export function resolveTokenPositions(
   segments: TranscriptSegment[],

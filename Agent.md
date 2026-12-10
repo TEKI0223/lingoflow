@@ -32,7 +32,7 @@
 
 ## AI 的使用原则
 
-- **应用内的 AI 调用目前只开了看视频模式的选词查询**（`/api/ai/lookup`），开关集中在 `lib/ai/features.ts`；字幕润色的“调用 API”是关的。只“复制提示词给用户自己去聊天应用里用”的流程不受影响。默认模型是本机 Claude CLI，走用户自己的 Claude 订阅。
+- **应用内的 AI 调用目前只开了看视频模式的选词查询**（`/api/ai/lookup`），开关集中在 `lib/ai/features.ts`。默认模型是本机 Claude CLI，走用户自己的 Claude 订阅。
 - **不做“批量用 AI 修字幕”。** 字幕错误在查词时顺带纠正：AI 发现选区不是完整的表达时（比如只选了 set，实际是 set the scene），会把选区对齐到完整表达并提示用户，用户可以撤销，也可以手动调整选区。
 - AI 的输出要能检查、编辑和保存。用户手改过的查询记录（`user_edited = 1`）AI 不能覆盖。用户自己的听写、标注和释义比自动生成的结果更重要。
 - 客户端组件不要 import `lib/ai/client.ts` 或 `lib/ai/services.ts`（它们会带进 server-only 代码）。
@@ -42,8 +42,8 @@
 - 视频库（`videos`、`transcripts`）所有用户共享；`user_*` 表按 `user_id` 归属。共享记录的改动不能覆盖用户自己的数据。
 - 改表结构：在 `lib/db/schema.ts` 末尾追加一个新的编号迁移（启动时会自动应用），不要修改已经发布的迁移。改动会影响已有学习记录时，先确认迁移方式。
 - SQLite 约定：id 是 UUID 文本，时间是 ISO-8601 UTC 文本，JSON 和数组存成 JSON 文本，布尔值用 0/1。SQL 一律用 `?` 传参，不要拼接用户输入。数据库访问都放在 `lib/db`。
-- 字幕里词的位置统一用 `{s, w, t}` 表示（第几行、行内第几个词、原文），规则在 `lib/utils/subtitle-tokens.ts`。重新切句（`lib/db/resegment.ts`）时，已保存的查询位置要跟着迁移。
-- 字幕质量：`subtitle-raw` < `subtitle-aligned`（用 YouTube 的逐词时间重新切句，YouTube 自动字幕默认就是这种）< `subtitle-enhanced`（AI 润色过）。读取时取质量最高的一份，写入时不能用低质量的覆盖高质量的。
+- 字幕里词的位置统一用 `{s, w, t}` 表示（第几行、行内第几个词、原文），规则在 `lib/utils/subtitle-tokens.ts`。字幕被替换（比如上传字幕）后，查询记录的位置在加载时按原文和时间重新找回（`resolveTokenPositions`）。
+- 字幕质量：`subtitle-raw` < `subtitle-aligned`（用 YouTube 的逐词时间重新切句，YouTube 自动字幕默认就是这种）< `subtitle-enhanced`（以前用 AI 润色过的；润色功能 12-10 删了，旧数据还在）。读取时取质量最高的一份，写入时不能用低质量的覆盖高质量的。
 - 没有字幕的视频导入时会被拒绝；学习页在字幕为空时显示“上传字幕”作为兜底。
 - 新增视频来源：扩展 `types/video.ts` 的 `VideoSourceType`，按编译器报错补齐 provider、URL 解析、metadata、字幕获取（各处都是 `switch`），再加 dashboard 标签文案。`videos.source_type` 的 CHECK 现在允许 youtube / bilibili / local，超出时加迁移。
 

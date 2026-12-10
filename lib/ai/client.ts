@@ -4,9 +4,6 @@ import OpenAI from 'openai';
 import { runClaudeCli } from './claude-cli';
 import { resolveModel } from './models';
 
-export { DEFAULT_MODEL_ID, MODEL_OPTIONS, resolveModel } from './models';
-export type { AIProvider, ModelOption } from './models';
-
 // ── Provider clients (lazy) ───────────────────────────────────────────────
 
 let genAI: GoogleGenerativeAI | null = null;
@@ -59,7 +56,7 @@ export interface GenerateOptions {
  * Unified text generation across providers. Returns the model's response as
  * plain text. Callers should strip any markdown fencing themselves.
  */
-export async function generateAIText(
+async function generateAIText(
   prompt: string | string[],
   options: GenerateOptions = {},
 ): Promise<string> {
@@ -80,9 +77,8 @@ export async function generateAIText(
 
   // openai / deepseek (DeepSeek is OpenAI-compatible — same SDK, different baseURL)
   const client = provider === 'deepseek' ? getDeepSeekClient() : getOpenAIClient();
-  // For GPT-5 family models, default to minimal reasoning effort. The
-  // grouping/cleanup task is mechanical and doesn't benefit from reasoning,
-  // which is billed at output token rates and can multiply cost 5-10x.
+  // For GPT-5 family models, default to minimal reasoning effort: a lookup
+  // doesn't need it, and reasoning is billed at output token rates.
   const isGpt5 = provider === 'openai' && model.startsWith('gpt-5');
 
   const params: OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming = {
@@ -164,18 +160,4 @@ export async function generateAIJson<T>(
     .join('\n\n');
   const text = await generateAIText(fullPrompt, { modelId: resolved.id });
   return { data: JSON.parse(stripJsonFences(text)) as T, model: resolved.id };
-}
-
-// ── Back-compat shim (used by callers that still want a Gemini model) ────
-
-export function getGemini2_0FlashModel() {
-  const client = getGeminiClient();
-  return client.getGenerativeModel({ model: 'gemini-2.0-flash' });
-}
-
-/**
- * Legacy helper. Prefer generateAIText.
- */
-export async function generateText(prompt: string | string[]): Promise<string> {
-  return generateAIText(prompt);
 }

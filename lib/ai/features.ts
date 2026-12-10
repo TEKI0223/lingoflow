@@ -9,10 +9,6 @@
 export const AI_FEATURES = {
   /** Watch mode: look up selected words and phrases (/api/ai/lookup). */
   lookup: true,
-  /** "Enhance subtitles" → "Call API" mode (/api/ai/enhance). */
-  enhance: false,
 } as const;
-
-export type AIFeature = keyof typeof AI_FEATURES;
 
 export const AI_FEATURE_DISABLED_ERROR = 'ai_feature_disabled';

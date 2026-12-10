@@ -4,7 +4,7 @@ import { fetchSubtitles } from '@/lib/services/subtitle-fetcher';
 import { segmentWords } from '@/lib/utils/word-timing';
 
 export type TranscriptSource =
-  | 'subtitle-enhanced' // AI-enhanced (manual action from the study room)
+  | 'subtitle-enhanced' // polished by AI earlier (that feature was removed 12-10; old ones remain)
   | 'subtitle-aligned' // ASR captions re-cut into sentences from per-word timings
   | 'subtitle-raw' // subtitles as fetched / uploaded
   | 'audio-transcribed' // no subtitles, used audio transcription (not implemented)
@@ -14,15 +14,13 @@ export interface PipelineResult {
   segments: TranscriptSegment[];
   source: TranscriptSource;
   subtitleType: 'manual' | 'auto-generated' | 'none';
-  aiEnhanced: boolean;
-  /** Per-word timings (ASR tracks only), kept so the transcript can be re-cut later. */
+  /** Per-word timings (ASR tracks only), stored with the transcript. */
   words?: TimedWord[];
   error?: string;
 }
 
 /**
- * Transcription pipeline (DB agnostic). No AI runs here: AI enhancement is a
- * manual action in the study room.
+ * Transcription pipeline (DB agnostic). No AI runs here.
  *
  *   1. Fetch subtitles (YouTube).
  *   2. If the track is YouTube ASR, the fetcher also returns per-word timings;
@@ -42,7 +40,6 @@ export async function runTranscriptionPipeline(
       segments: [],
       source: 'failed',
       subtitleType: 'none',
-      aiEnhanced: false,
       error: 'No subtitles available for this video.',
     };
   }
@@ -54,7 +51,6 @@ export async function runTranscriptionPipeline(
         segments,
         source: 'subtitle-aligned',
         subtitleType,
-        aiEnhanced: false,
         words: subtitleResult.words,
       };
     }
@@ -64,6 +60,5 @@ export async function runTranscriptionPipeline(
     segments: subtitleResult.segments,
     source: 'subtitle-raw',
     subtitleType,
-    aiEnhanced: false,
   };
 }

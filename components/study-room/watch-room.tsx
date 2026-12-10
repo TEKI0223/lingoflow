@@ -17,7 +17,6 @@ import { ThemeSwitcher } from '@/components/layout/theme-switcher';
 import { VideoSessionHeader } from './video-session-header';
 import { SubtitleWordLine } from './subtitle-word-line';
 import { WatchSubtitleList } from './watch-subtitle-list';
-import { TranscriptTools } from './transcript-tools';
 import { FeedbackBanner, type Feedback } from './feedback-banner';
 import { WatchLayoutToggle } from './watch-layout-toggle';
 import { LookupCard } from './lookup-card';
@@ -184,11 +183,6 @@ export function WatchRoom({
     localStorage.setItem(LAYOUT_STORAGE_KEY, next);
   }, []);
 
-  const handleEnhanced = useCallback((segments: TranscriptSegment[]) => {
-    setLiveSegments(segments);
-    setSource('subtitle-enhanced');
-  }, []);
-
   // Snap back to the live subtitle window whenever playback resumes.
   const [lastPlayerState, setLastPlayerState] = useState(player.playerState);
   if (player.playerState !== lastPlayerState) {
@@ -317,15 +311,6 @@ export function WatchRoom({
         actions={
           <>
             <WatchLayoutToggle layout={layout} onChange={changeLayout} />
-            {liveSegments.length > 0 && (
-              <TranscriptTools
-                videoId={videoId}
-                videoUrl={videoUrl}
-                segments={liveSegments}
-                onEnhanced={handleEnhanced}
-                onFeedback={setFeedback}
-              />
-            )}
             <VideoTransportControls player={player} />
           </>
         }

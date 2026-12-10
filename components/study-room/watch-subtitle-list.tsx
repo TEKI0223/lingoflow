@@ -51,14 +51,14 @@ export function WatchSubtitleList({
   const activeRowRef = useRef<HTMLDivElement>(null);
 
   // Keep the playing line in the middle of the list (only the list scrolls, never the page).
+  // Far jumps (opening the list, seeking) land at once; line-to-line moves glide.
   useEffect(() => {
     const box = scrollRef.current;
     const row = activeRowRef.current;
     if (!follow || !box || !row) return;
-    box.scrollTo({
-      top: row.offsetTop - box.clientHeight / 2 + row.clientHeight / 2,
-      behavior: 'smooth',
-    });
+    const top = row.offsetTop - box.clientHeight / 2 + row.clientHeight / 2;
+    const far = Math.abs(top - box.scrollTop) > box.clientHeight;
+    box.scrollTo({ top, behavior: far ? 'instant' : 'smooth' });
   }, [activeSegmentIndex, follow]);
 
   const sourceLabel: Partial<Record<TranscriptSource, string>> = {
