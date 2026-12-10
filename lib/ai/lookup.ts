@@ -2,14 +2,8 @@ import 'server-only';
 
 import { generateAIJson } from '@/lib/ai/client';
 import { getLemmaCandidates, normalizeLemma } from '@/lib/lexicon/lemma';
-import {
-  buildSelectionText,
-  getWordTokens,
-  normalizeToken,
-  positionKey,
-  splitSegmentTokens,
-  type SelectedToken,
-} from '@/lib/utils/subtitle-tokens';
+import { alignExpression, describeSelection } from '@/lib/utils/selection-context';
+import { getWordTokens, normalizeToken, type SelectedToken } from '@/lib/utils/subtitle-tokens';
 import { LOOKUP_KINDS, type LookupKind } from '@/types/lookup';
 import type { TranscriptSegment } from '@/types/transcript';
 
@@ -19,15 +13,10 @@ const LANGUAGE_NAMES: Record<string, string> = {
   en: 'English',
 };
 
-// Context gathered on each side of the selection: at least this many
-// subtitle segments, extended until at least this many characters.
-const CONTEXT_MIN_SEGMENTS = 2;
-const CONTEXT_MIN_CHARS = 300;
-const CONTEXT_MAX_SEGMENTS = 10;
-
 const LOOKUP_SCHEMA = {
   type: 'object',
   properties: {
+    expression_words: { type: 'array', items: { type: 'string' } },
     canonical_form: { type: 'string' },
     kind: { type: 'string', enum: [...LOOKUP_KINDS] },
     part_of_speech: { type: 'string' },
@@ -35,7 +24,15 @@ const LOOKUP_SCHEMA = {
     usage_note: { type: 'string' },
     components: { type: 'array', items: { type: 'string' } },
   },
-  required: ['canonical_form', 'kind', 'part_of_speech', 'explanation', 'usage_note', 'components'],
+  required: [
+    'expression_words',
+    'canonical_form',
+    'kind',
+    'part_of_speech',
+    'explanation',
+    'usage_note',
+    'components',
+  ],
   additionalProperties: false,
 } as const;
 
@@ -46,6 +43,7 @@ interface LookupModelOutput {
   explanation: string;
   usage_note: string;
   components: string[];
+  expression_words: string[];
 }
 
 export interface LookupInput {
@@ -58,6 +56,8 @@ export interface LookupInput {
 }
 
 export interface LookupResult {
+  /** The words the lookup is about: the selection, or the AI's correction of it. */
+  tokens: SelectedToken[];
   selectedText: string;
   sentence: string;
   contextBefore: string;
@@ -72,50 +72,6 @@ export interface LookupResult {
   components: string[];
   model: string;
   locale: string;
-}
-
-function collectContext(segments: TranscriptSegment[], from: number, step: 1 | -1): string {
-  const parts: string[] = [];
-  let chars = 0;
-  for (
-    let s = from;
-    s >= 0 && s < segments.length && parts.length < CONTEXT_MAX_SEGMENTS;
-    s += step
-  ) {
-    if (parts.length >= CONTEXT_MIN_SEGMENTS && chars >= CONTEXT_MIN_CHARS) break;
-    const text = segments[s].text.trim();
-    if (!text) continue;
-    parts.push(text);
-    chars += text.length;
-  }
-  return (step === -1 ? parts.reverse() : parts).join(' ');
-}
-
-/** The subtitle text covering the selection, with selected words wrapped in **bold**. */
-function buildMarkedSentence(
-  segments: TranscriptSegment[],
-  tokens: SelectedToken[],
-  firstSeg: number,
-  lastSeg: number,
-): { plain: string; marked: string } {
-  const selected = new Set(tokens.map((t) => positionKey(t.s, t.w)));
-  const plain: string[] = [];
-  const marked: string[] = [];
-  for (let s = firstSeg; s <= lastSeg; s++) {
-    const text = segments[s].text.trim();
-    plain.push(text);
-    let w = 0;
-    marked.push(
-      splitSegmentTokens(text)
-        .map((tok) => {
-          if (/^\s*$/.test(tok)) return tok;
-          const key = positionKey(s, w++);
-          return selected.has(key) ? `**${tok}**` : tok;
-        })
-        .join(''),
-    );
-  }
-  return { plain: plain.join(' '), marked: marked.join(' ') };
 }
 
 function buildPrompt(params: {
@@ -146,11 +102,12 @@ function buildSystemPrompt(targetLanguage: string): string {
   return `You are an English vocabulary tutor for a learner whose native language is ${targetLanguage}. The learner is watching an English video and selected a word or expression in the subtitles. Subtitles may be auto-generated, so lines can be sentence fragments.
 
 Explain what the selected expression means in THIS specific context. Return a JSON object with:
-- canonical_form: the dictionary form of the selection. For a single word, its lemma ("ran" → "run", "companies" → "company", "better" → "good" only if it is the comparative of good here). For a multi-word expression, its base form ("ran out of" → "run out of", "kicked the bucket" → "kick the bucket"). Lowercase unless it is a proper noun. When dictionary lemma candidates are given, pick the one that fits the context.
+- expression_words: the words of the expression you explain, copied exactly as they appear in the subtitles, in order. Usually these are exactly the selected words. But if the selection is only part of a phrasal verb, idiom or fixed expression in this sentence (e.g. the learner selected "ran out" in "we ran out of time"), give all of its words (["ran", "out", "of"]) and explain that whole expression. If the selection includes words that do not belong to the main expression, leave them out. Never add ordinary neighbouring words that are not part of a fixed expression. All other fields describe the expression in expression_words.
+- canonical_form: the dictionary form of the expression. For a single word, its lemma ("ran" → "run", "companies" → "company", "better" → "good" only if it is the comparative of good here). For a multi-word expression, its base form ("ran out of" → "run out of", "kicked the bucket" → "kick the bucket"). Lowercase unless it is a proper noun. When dictionary lemma candidates are given, pick the one that fits the context.
 - kind: "word" for a single word; "phrasal_verb" for verb + particle(s); "idiom" for a fixed expression whose meaning is not literal; "phrase" for any other multi-word collocation.
 - part_of_speech: the part of speech in this context, in English (e.g. "verb", "noun", "adjective"); for multi-word expressions describe the role (e.g. "verb phrase").
 - explanation: 1–3 short sentences in ${targetLanguage}. Give the meaning in this context, then a natural ${targetLanguage} equivalent. Do not give unrelated dictionary senses.
-- usage_note: optional, 1 short sentence in ${targetLanguage}: a useful collocation, register/tone, or — if the selection is part of a larger fixed expression in this sentence (e.g. the learner selected "ran" in "ran out of") — name that larger expression. Use an empty string if there is nothing worth adding.
+- usage_note: optional, 1 short sentence in ${targetLanguage}: a useful collocation or note on register/tone. Use an empty string if there is nothing worth adding.
 - components: the lemmas of the meaningful words in the expression, lowercase (e.g. "ran out of" → ["run", "out", "of"]; "running" → ["run"]).`;
 }
 
@@ -166,13 +123,8 @@ export async function lookupSelection(input: LookupInput): Promise<LookupResult>
 
   const locale = input.locale ?? 'zh';
   const targetLanguage = LANGUAGE_NAMES[locale] ?? LANGUAGE_NAMES.zh;
-  const firstSeg = tokens[0].s;
-  const lastSeg = tokens[tokens.length - 1].s;
-
-  const selectedText = buildSelectionText(segments, tokens);
-  const { plain, marked } = buildMarkedSentence(segments, tokens, firstSeg, lastSeg);
-  const contextBefore = collectContext(segments, firstSeg - 1, -1);
-  const contextAfter = collectContext(segments, lastSeg + 1, 1);
+  const selection = describeSelection(segments, tokens);
+  const { selectedText } = selection;
 
   const lemmaHints = tokens
     .map((tok) => normalizeToken(tok.t))
@@ -186,9 +138,9 @@ export async function lookupSelection(input: LookupInput): Promise<LookupResult>
   const { data, model } = await generateAIJson<LookupModelOutput>(
     buildPrompt({
       selectedText,
-      markedSentence: marked,
-      contextBefore,
-      contextAfter,
+      markedSentence: selection.markedSentence,
+      contextBefore: selection.contextBefore,
+      contextAfter: selection.contextAfter,
       lemmaHints,
       videoTitle: input.videoTitle,
       channelName: input.channelName,
@@ -203,8 +155,16 @@ export async function lookupSelection(input: LookupInput): Promise<LookupResult>
   const explanation = (data.explanation ?? '').trim();
   if (!explanation) throw new Error('The model returned an empty explanation');
 
-  const kind = coerceKind(data.kind, selectedText);
-  const canonicalForm = (data.canonical_form ?? '').trim() || selectedText.toLowerCase();
+  // The AI may correct the selection to the whole expression (or trim it).
+  const words = Array.isArray(data.expression_words)
+    ? data.expression_words.filter((w): w is string => typeof w === 'string')
+    : [];
+  const corrected = alignExpression(segments, tokens, words);
+  const finalTokens = corrected ?? tokens;
+  const final = corrected ? describeSelection(segments, corrected) : selection;
+
+  const kind = coerceKind(data.kind, final.selectedText);
+  const canonicalForm = (data.canonical_form ?? '').trim() || final.selectedText.toLowerCase();
   const components = Array.from(
     new Set(
       (Array.isArray(data.components) ? data.components : [])
@@ -217,12 +177,13 @@ export async function lookupSelection(input: LookupInput): Promise<LookupResult>
   }
 
   return {
-    selectedText,
-    sentence: plain,
-    contextBefore,
-    contextAfter,
-    startTime: segments[firstSeg].start_time,
-    endTime: segments[lastSeg].end_time,
+    tokens: finalTokens,
+    selectedText: final.selectedText,
+    sentence: final.sentence,
+    contextBefore: final.contextBefore,
+    contextAfter: final.contextAfter,
+    startTime: final.startTime,
+    endTime: final.endTime,
     canonicalForm,
     kind,
     partOfSpeech: data.part_of_speech?.trim() || null,

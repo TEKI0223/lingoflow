@@ -312,6 +312,13 @@
     "saved": "保存済み",
     "explanationRequired": "意味を入力してください",
     "canonicalRequired": "原形を入力してください",
+    "adjust": "範囲を調整",
+    "adjustHint": "字幕の単語をクリックして追加・削除（行をまたいでも可）· Enter で保存 · Esc でキャンセル",
+    "adjustSave": "範囲を保存",
+    "adjustRequery": "保存して再検索",
+    "adjustEmpty": "単語を1つ以上選んでください",
+    "corrected": "文脈に合わせて選択範囲を調整しました（元の選択：{original}）",
+    "undoCorrection": "元に戻す",
     "kinds": {
       "word": "単語",
       "phrase": "フレーズ",

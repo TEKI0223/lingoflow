@@ -53,6 +53,14 @@ export function useCinemaLookup({
   const [status, setStatus] = useState<LookupStatus>('idle');
   const [error, setError] = useState<string | null>(null);
   const [modelId, setModelIdState] = useState<string>(DEFAULT_MODEL_ID);
+  // Moving a saved lookup onto other words: its id while the selection is being edited.
+  const [adjustingId, setAdjustingId] = useState<string | null>(null);
+  // The AI corrected the selection of this lookup; what the user had selected.
+  const [correction, setCorrection] = useState<{
+    lookupId: string;
+    original: TokenPosition[];
+    originalText: string;
+  } | null>(null);
 
   const anchorRef = useRef<TokenPosition | null>(null);
   const draggingRef = useRef(false);
@@ -99,11 +107,11 @@ export function useCinemaLookup({
   const activeKeys = useMemo(
     () =>
       new Set(
-        (activeLookupId ? (resolvedTokens.get(activeLookupId) ?? []) : []).map((p) =>
-          positionKey(p.s, p.w),
+        (activeLookupId && !adjustingId ? (resolvedTokens.get(activeLookupId) ?? []) : []).map(
+          (p) => positionKey(p.s, p.w),
         ),
       ),
-    [activeLookupId, resolvedTokens],
+    [activeLookupId, adjustingId, resolvedTokens],
   );
 
   const selectionText = useMemo(() => {
@@ -124,6 +132,8 @@ export function useCinemaLookup({
     draggingRef.current = false;
     setSelection([]);
     setActiveLookupId(null);
+    setAdjustingId(null);
+    setCorrection(null);
     setStatus('idle');
     setError(null);
   }, []);
@@ -178,6 +188,16 @@ export function useCinemaLookup({
     (pos: TokenPosition, mods: WordPointerModifiers) => {
       if (status === 'loading') return;
       const key = positionKey(pos.s, pos.w);
+      // Adjusting a saved lookup's words: every click adds or removes one word.
+      if (adjustingId) {
+        setSelection((prev) =>
+          (prev.some((p) => positionKey(p.s, p.w) === key)
+            ? prev.filter((p) => positionKey(p.s, p.w) !== key)
+            : [...prev, pos]
+          ).sort(comparePositions),
+        );
+        return;
+      }
       const plain = !mods.shiftKey && !mods.metaKey && !mods.ctrlKey;
       // A second plain click on the current selection or on the open lookup's
       // words closes it again (and resumes playback if the lookup paused it).
@@ -216,39 +236,112 @@ export function useCinemaLookup({
       draggingRef.current = true;
       setSelection([pos]);
     },
-    [activeKeys, dismiss, lookupByPosition, pauseForLookup, segments, selectionKeys, status],
+    [
+      activeKeys,
+      adjustingId,
+      dismiss,
+      lookupByPosition,
+      pauseForLookup,
+      segments,
+      selectionKeys,
+      status,
+    ],
   );
 
   const onWordPointerEnter = useCallback(
     (pos: TokenPosition) => {
-      if (!draggingRef.current || !anchorRef.current) return;
+      if (adjustingId || !draggingRef.current || !anchorRef.current) return;
       setSelection(expandRange(segments, anchorRef.current, pos));
     },
-    [segments],
+    [adjustingId, segments],
   );
 
-  const runLookup = useCallback(async () => {
-    if (selection.length === 0 || status === 'loading') return;
-    const requestId = ++requestIdRef.current;
-    setStatus('loading');
+  /**
+   * Looks up the selection. With `replaceId`, the new lookup takes the place
+   * of that saved one (removed once the new one is saved).
+   */
+  const runLookup = useCallback(
+    async (replaceId?: string) => {
+      if (selection.length === 0 || status === 'loading') return;
+      const requestId = ++requestIdRef.current;
+      const positions = selection;
+      const requestedText = selectionText;
+      setStatus('loading');
+      setError(null);
+      try {
+        const lookup = await requestLookup({ videoId, positions, locale, modelId });
+        if (replaceId) {
+          await removeLookup(replaceId).catch(() => undefined);
+          setLookups((prev) => prev.filter((l) => l.id !== replaceId));
+        }
+        // The server has saved it either way, so it always gets its underline;
+        // the card only opens if this request is still the current one (not
+        // dismissed with Esc or by resuming playback while it ran).
+        setLookups((prev) => (prev.some((l) => l.id === lookup.id) ? prev : [...prev, lookup]));
+        if (requestId !== requestIdRef.current) return;
+        anchorRef.current = null;
+        setSelection([]);
+        setAdjustingId(null);
+        setActiveLookupId(lookup.id);
+        const requestedKeys = positions.map((p) => positionKey(p.s, p.w)).join(' ');
+        const savedKeys = lookup.tokens.map((p) => positionKey(p.s, p.w)).join(' ');
+        setCorrection(
+          requestedKeys === savedKeys
+            ? null
+            : { lookupId: lookup.id, original: positions, originalText: requestedText },
+        );
+        setStatus('idle');
+      } catch (err) {
+        if (requestId !== requestIdRef.current) return;
+        setStatus('error');
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [locale, modelId, selection, selectionText, status, videoId],
+  );
+
+  const moveLookup = useCallback(async (id: string, positions: TokenPosition[]) => {
+    const updated = await editLookup(id, { positions });
+    setLookups((prev) => prev.map((l) => (l.id === id ? updated : l)));
+    return updated;
+  }, []);
+
+  /** Start editing which words the open lookup is attached to. */
+  const startAdjust = useCallback(() => {
+    if (!activeLookupId) return;
+    anchorRef.current = null;
+    setAdjustingId(activeLookupId);
+    setSelection(resolvedTokens.get(activeLookupId)?.map(({ s, w }) => ({ s, w })) ?? []);
     setError(null);
-    try {
-      const lookup = await requestLookup({ videoId, positions: selection, locale, modelId });
-      // The server has saved it either way, so it always gets its underline;
-      // the card only opens if this request is still the current one (not
-      // dismissed with Esc or by resuming playback while it ran).
-      setLookups((prev) => (prev.some((l) => l.id === lookup.id) ? prev : [...prev, lookup]));
-      if (requestId !== requestIdRef.current) return;
-      anchorRef.current = null;
-      setSelection([]);
-      setActiveLookupId(lookup.id);
-      setStatus('idle');
-    } catch (err) {
-      if (requestId !== requestIdRef.current) return;
-      setStatus('error');
-      setError(err instanceof Error ? err.message : String(err));
-    }
-  }, [locale, modelId, selection, status, videoId]);
+  }, [activeLookupId, resolvedTokens]);
+
+  const cancelAdjust = useCallback(() => {
+    setAdjustingId(null);
+    setSelection([]);
+    setError(null);
+  }, []);
+
+  /** Keep the explanation, attach it to the adjusted words. */
+  const saveAdjust = useCallback(async () => {
+    if (!adjustingId || selection.length === 0) return;
+    await moveLookup(adjustingId, selection);
+    setCorrection((c) => (c?.lookupId === adjustingId ? null : c));
+    setAdjustingId(null);
+    setSelection([]);
+  }, [adjustingId, moveLookup, selection]);
+
+  /** Look the adjusted words up again; the new lookup replaces the old one. */
+  const requeryAdjust = useCallback(async () => {
+    if (!adjustingId || selection.length === 0) return;
+    await runLookup(adjustingId);
+  }, [adjustingId, runLookup, selection.length]);
+
+  /** Put an AI-corrected lookup back on the words the user had selected. */
+  const undoCorrection = useCallback(async () => {
+    if (!correction) return;
+    await moveLookup(correction.lookupId, correction.original);
+    setCorrection(null);
+  }, [correction, moveLookup]);
 
   const saveEdit = useCallback(async (id: string, payload: LookupEditPayload) => {
     const updated = await editLookup(id, payload);
@@ -279,6 +372,13 @@ export function useCinemaLookup({
     onWordPointerDown,
     onWordPointerEnter,
     runLookup,
+    adjusting: adjustingId !== null,
+    correction: correction && correction.lookupId === activeLookupId ? correction : null,
+    startAdjust,
+    cancelAdjust,
+    saveAdjust,
+    requeryAdjust,
+    undoCorrection,
     saveEdit,
     deleteActive,
     dismiss,

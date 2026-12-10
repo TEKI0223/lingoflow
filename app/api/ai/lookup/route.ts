@@ -3,23 +3,8 @@ import { AI_FEATURE_DISABLED_ERROR, AI_FEATURES } from '@/lib/ai/features';
 import { lookupSelection } from '@/lib/ai/lookup';
 import { ClaudeCliError } from '@/lib/ai/claude-cli';
 import { createLookup, getVideoLookupContext, LookupAuthError } from '@/lib/db/lookups';
-import { attachTokenText, type TokenPosition } from '@/lib/utils/subtitle-tokens';
-
-const MAX_WORDS = 30;
-const MAX_SEGMENT_SPAN = 4;
-
-function parsePositions(value: unknown): TokenPosition[] | null {
-  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_WORDS) return null;
-  const out: TokenPosition[] = [];
-  for (const item of value) {
-    const { s, w } = (item ?? {}) as { s?: unknown; w?: unknown };
-    if (!Number.isInteger(s) || !Number.isInteger(w) || (s as number) < 0 || (w as number) < 0) {
-      return null;
-    }
-    out.push({ s: s as number, w: w as number });
-  }
-  return out;
-}
+import { attachTokenText, parsePositions } from '@/lib/utils/subtitle-tokens';
+import { MAX_SELECTION_SEGMENT_SPAN, MAX_SELECTION_WORDS } from '@/lib/utils/selection-context';
 
 /** Looks up selected subtitle words with AI and saves the result. */
 export async function POST(request: Request) {
@@ -40,10 +25,10 @@ export async function POST(request: Request) {
     if (typeof body.videoId !== 'string' || !body.videoId) {
       return NextResponse.json({ error: 'videoId is required' }, { status: 400 });
     }
-    const positions = parsePositions(body.positions);
+    const positions = parsePositions(body.positions, MAX_SELECTION_WORDS);
     if (!positions) {
       return NextResponse.json(
-        { error: `positions must be 1–${MAX_WORDS} {s, w} word positions` },
+        { error: `positions must be 1–${MAX_SELECTION_WORDS} {s, w} word positions` },
         { status: 400 },
       );
     }
@@ -60,7 +45,7 @@ export async function POST(request: Request) {
         { status: 409 },
       );
     }
-    if (tokens[tokens.length - 1].s - tokens[0].s >= MAX_SEGMENT_SPAN) {
+    if (tokens[tokens.length - 1].s - tokens[0].s >= MAX_SELECTION_SEGMENT_SPAN) {
       return NextResponse.json(
         { error: 'Selection spans too many subtitle lines' },
         { status: 400 },
@@ -76,7 +61,7 @@ export async function POST(request: Request) {
       modelId: typeof body.modelId === 'string' ? body.modelId : undefined,
     });
 
-    const lookup = await createLookup({ context, tokens, result });
+    const lookup = await createLookup({ context, tokens: result.tokens, result });
     return NextResponse.json({ lookup });
   } catch (error) {
     if (error instanceof LookupAuthError) {

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Loader2, Pencil, Search, Trash2, X } from 'lucide-react';
+import { Loader2, Pencil, Search, TextSelect, Trash2, Undo2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatTime } from '@/lib/utils/format';
 import { MODEL_OPTIONS } from '@/lib/ai/models';
@@ -27,6 +27,15 @@ interface LookupCardProps {
   onSave: (id: string, payload: LookupEditPayload) => Promise<unknown>;
   onDelete: () => Promise<void>;
   onSeek: (time: number) => void;
+  /** Editing which words the lookup is attached to (selection = `selectionText`). */
+  adjusting: boolean;
+  /** Set when the AI corrected the selection: the text the user had selected. */
+  correctedFrom: string | null;
+  onStartAdjust: () => void;
+  onCancelAdjust: () => void;
+  onSaveAdjust: () => Promise<void>;
+  onRequeryAdjust: () => Promise<void>;
+  onUndoCorrection: () => Promise<void>;
 }
 
 const fieldClass =
@@ -47,6 +56,13 @@ export function LookupCard({
   onSave,
   onDelete,
   onSeek,
+  adjusting,
+  correctedFrom,
+  onStartAdjust,
+  onCancelAdjust,
+  onSaveAdjust,
+  onRequeryAdjust,
+  onUndoCorrection,
 }: LookupCardProps) {
   const t = useTranslations('lookup');
   const [editing, setEditing] = useState(false);
@@ -118,13 +134,28 @@ export function LookupCard({
     }
   };
 
+  const runAction = async (action: () => Promise<void>, failKey: string) => {
+    setBusy(true);
+    setLocalError(null);
+    try {
+      await action();
+    } catch (err) {
+      setLocalError(`${t(failKey)}: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const title = adjusting ? selectionText || '…' : (lookup?.selectedText ?? selectionText);
   const showCanonical =
-    lookup && lookup.canonicalForm.toLowerCase() !== lookup.selectedText.toLowerCase();
+    lookup &&
+    !adjusting &&
+    lookup.canonicalForm.toLowerCase() !== lookup.selectedText.toLowerCase();
 
   return (
     <div
       role="dialog"
-      aria-label={lookup?.selectedText ?? selectionText}
+      aria-label={title}
       className="pointer-events-auto w-[min(30rem,92%)] max-h-[45vh] overflow-y-auto rounded-xl bg-black/85 p-3 text-left text-sm text-white shadow-2xl ring-1 ring-white/15 backdrop-blur-md animate-in fade-in zoom-in-95 duration-150"
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
@@ -132,20 +163,18 @@ export function LookupCard({
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="text-base font-semibold text-indigo-200">
-              {lookup?.selectedText ?? selectionText}
-            </span>
+            <span className="text-base font-semibold text-indigo-200">{title}</span>
             {showCanonical && (
               <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-xs text-white/80">
                 {lookup.canonicalForm}
               </span>
             )}
-            {lookup && (
+            {lookup && !adjusting && (
               <span className="rounded bg-indigo-500/30 px-1.5 py-0.5 text-[11px] text-indigo-100">
                 {t(`kinds.${lookup.kind}`)}
               </span>
             )}
-            {lookup?.partOfSpeech && (
+            {lookup?.partOfSpeech && !adjusting && (
               <span className="text-xs italic text-white/60">{lookup.partOfSpeech}</span>
             )}
           </div>
@@ -211,9 +240,73 @@ export function LookupCard({
         </div>
       )}
 
-      {/* A saved lookup: view mode. */}
-      {lookup && !editing && (
+      {/* A saved lookup: choosing which words it is attached to. */}
+      {lookup && adjusting && (
         <div className="mt-2 space-y-2">
+          <p className="text-xs text-white/55">{t('adjustHint')}</p>
+          {status === 'error' && error && (
+            <p className="rounded-md bg-red-500/20 px-2 py-1.5 text-xs text-red-100">
+              {t('failed')}: {error}
+            </p>
+          )}
+          {status === 'loading' ? (
+            <div className="flex items-center gap-2 text-white/80">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              {t('loading')}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void runAction(onSaveAdjust, 'saveFailed')}
+                disabled={busy || !selectionText}
+                className={cn(buttonClass, 'bg-indigo-500 text-white hover:bg-indigo-400')}
+              >
+                {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {t('adjustSave')}
+              </button>
+              <button
+                type="button"
+                onClick={() => void onRequeryAdjust()}
+                disabled={busy || !selectionText}
+                className={cn(buttonClass, 'text-white/85 ring-1 ring-white/20 hover:bg-white/10')}
+              >
+                <Search className="h-3.5 w-3.5" />
+                {t('adjustRequery')}
+              </button>
+              <button
+                type="button"
+                onClick={onCancelAdjust}
+                disabled={busy}
+                className={cn(buttonClass, 'text-white/70 hover:bg-white/10')}
+              >
+                {t('cancel')}
+              </button>
+              {!selectionText && (
+                <span className="text-[11px] text-amber-200/80">{t('adjustEmpty')}</span>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* A saved lookup: view mode. */}
+      {lookup && !editing && !adjusting && (
+        <div className="mt-2 space-y-2">
+          {correctedFrom && (
+            <div className="flex items-center gap-2 rounded-md bg-sky-500/15 px-2 py-1.5 text-xs text-sky-100">
+              <span className="min-w-0 flex-1">{t('corrected', { original: correctedFrom })}</span>
+              <button
+                type="button"
+                onClick={() => void runAction(onUndoCorrection, 'saveFailed')}
+                disabled={busy}
+                className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-sky-100/90 hover:bg-white/10"
+              >
+                <Undo2 className="h-3 w-3" />
+                {t('undoCorrection')}
+              </button>
+            </div>
+          )}
           <p className="whitespace-pre-wrap leading-relaxed text-white/95">{lookup.explanation}</p>
           {lookup.usageNote && (
             <p className="whitespace-pre-wrap text-xs leading-relaxed text-white/70">
@@ -240,6 +333,15 @@ export function LookupCard({
               {lookup.model ? ` · ${lookup.model}` : ''}
             </span>
             <div className="ml-auto flex items-center gap-1">
+              <button
+                type="button"
+                onClick={onStartAdjust}
+                disabled={busy}
+                className={cn(buttonClass, 'text-white/80 hover:bg-white/10')}
+              >
+                <TextSelect className="h-3.5 w-3.5" />
+                {t('adjust')}
+              </button>
               <button
                 type="button"
                 onClick={startEdit}
@@ -274,7 +376,7 @@ export function LookupCard({
       )}
 
       {/* A saved lookup: edit mode. */}
-      {lookup && editing && (
+      {lookup && editing && !adjusting && (
         <form
           className="mt-2 space-y-2"
           onSubmit={(e) => {

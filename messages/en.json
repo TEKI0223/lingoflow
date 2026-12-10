@@ -312,6 +312,13 @@
     "saved": "Saved",
     "explanationRequired": "Meaning can't be empty",
     "canonicalRequired": "Base form can't be empty",
+    "adjust": "Adjust words",
+    "adjustHint": "Click words in the subtitles to add or remove them (across lines too) · Enter to save · Esc to cancel",
+    "adjustSave": "Save words",
+    "adjustRequery": "Save and look up again",
+    "adjustEmpty": "Select at least one word",
+    "corrected": "Selection adjusted to fit the context (you selected: {original})",
+    "undoCorrection": "Undo",
     "kinds": {
       "word": "Word",
       "phrase": "Phrase",

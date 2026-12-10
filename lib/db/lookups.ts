@@ -4,7 +4,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getDbAccess } from '@/lib/supabase/access';
 import { getWordForms } from '@/lib/lexicon/lemma';
 import type { LookupResult } from '@/lib/ai/lookup';
-import type { SelectedToken } from '@/lib/utils/subtitle-tokens';
+import {
+  describeSelection,
+  MAX_SELECTION_SEGMENT_SPAN,
+  MAX_SELECTION_WORDS,
+} from '@/lib/utils/selection-context';
+import { attachTokenText, parsePositions, type SelectedToken } from '@/lib/utils/subtitle-tokens';
 import {
   LOOKUP_KINDS,
   type DictionaryLookup,
@@ -251,6 +256,47 @@ export async function createLookup(params: {
   return toWordLookup(data as LookupRow);
 }
 
+/** Columns for a lookup moved onto other words of its video's transcript. */
+async function relocateLookup(
+  db: SupabaseClient,
+  id: string,
+  rawPositions: unknown,
+): Promise<Record<string, unknown>> {
+  const positions = parsePositions(rawPositions, MAX_SELECTION_WORDS);
+  if (!positions) throw new Error(`Select 1–${MAX_SELECTION_WORDS} words`);
+
+  const { data: lookupRow } = await db
+    .from('user_lookups')
+    .select('video_id')
+    .eq('id', id)
+    .single();
+  const { data: transcript } = await db
+    .from('transcripts')
+    .select('id, segments')
+    .eq('video_id', lookupRow?.video_id)
+    .eq('language', 'en')
+    .eq('status', 'completed')
+    .maybeSingle();
+  const segments = (transcript?.segments as TranscriptSegment[] | undefined) ?? [];
+
+  const tokens = attachTokenText(segments, positions);
+  if (!tokens) throw new Error('Selection does not match the saved transcript');
+  if (tokens[tokens.length - 1].s - tokens[0].s >= MAX_SELECTION_SEGMENT_SPAN) {
+    throw new Error('Selection spans too many subtitle lines');
+  }
+  const d = describeSelection(segments, tokens);
+  return {
+    tokens,
+    transcript_id: transcript?.id ?? null,
+    selected_text: d.selectedText,
+    sentence: d.sentence,
+    context_before: d.contextBefore,
+    context_after: d.contextAfter,
+    start_time: d.startTime,
+    end_time: d.endTime,
+  };
+}
+
 function cleanText(value: unknown, max: number): string | undefined {
   if (typeof value !== 'string') return undefined;
   return value.trim().slice(0, max);
@@ -283,6 +329,9 @@ export async function updateLookup(id: string, payload: LookupEditPayload): Prom
   }
   if (payload.partOfSpeech !== undefined) {
     patch.part_of_speech = cleanText(payload.partOfSpeech, 80) || null;
+  }
+  if (payload.positions !== undefined) {
+    Object.assign(patch, await relocateLookup(db, id, payload.positions));
   }
 
   const canonicalForm = cleanText(payload.canonicalForm, 200);

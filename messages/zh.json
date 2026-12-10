@@ -312,6 +312,13 @@
     "saved": "已保存",
     "explanationRequired": "释义不能为空",
     "canonicalRequired": "原形不能为空",
+    "adjust": "调整选区",
+    "adjustHint": "点击字幕中的词来增减（可以跨行）· Enter 保存 · Esc 取消",
+    "adjustSave": "保存选区",
+    "adjustRequery": "保存并重新查询",
+    "adjustEmpty": "至少选一个词",
+    "corrected": "已按上下文调整选区（原选：{original}）",
+    "undoCorrection": "撤销",
     "kinds": {
       "word": "单词",
       "phrase": "短语",

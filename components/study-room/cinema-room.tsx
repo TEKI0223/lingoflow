@@ -205,9 +205,24 @@ export function CinemaRoom({
         return;
       }
 
+      if (e.key === 'Escape' && lookup.adjusting) {
+        e.preventDefault();
+        lookup.cancelAdjust();
+        return;
+      }
       if (e.key === 'Escape' && lookup.isOpen) {
         e.preventDefault();
         lookup.dismiss();
+        return;
+      }
+      if (
+        e.key === 'Enter' &&
+        lookup.adjusting &&
+        lookup.selection.length > 0 &&
+        lookup.status !== 'loading'
+      ) {
+        e.preventDefault();
+        void lookup.saveAdjust();
         return;
       }
 
@@ -350,6 +365,13 @@ export function CinemaRoom({
                         onClose={lookup.dismiss}
                         onSave={lookup.saveEdit}
                         onDelete={lookup.deleteActive}
+                        adjusting={lookup.adjusting}
+                        correctedFrom={lookup.correction?.originalText ?? null}
+                        onStartAdjust={lookup.startAdjust}
+                        onCancelAdjust={lookup.cancelAdjust}
+                        onSaveAdjust={lookup.saveAdjust}
+                        onRequeryAdjust={lookup.requeryAdjust}
+                        onUndoCorrection={lookup.undoCorrection}
                         onSeek={player.seekTo}
                       />
                     )}

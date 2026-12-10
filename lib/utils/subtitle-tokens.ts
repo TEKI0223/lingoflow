@@ -40,6 +40,20 @@ export function normalizeToken(token: string): string {
   return stripPunctuation(token).toLowerCase();
 }
 
+/** Validates `{s, w}` positions from a request body. */
+export function parsePositions(value: unknown, maxWords: number): TokenPosition[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > maxWords) return null;
+  const out: TokenPosition[] = [];
+  for (const item of value) {
+    const { s, w } = (item ?? {}) as { s?: unknown; w?: unknown };
+    if (!Number.isInteger(s) || !Number.isInteger(w) || (s as number) < 0 || (w as number) < 0) {
+      return null;
+    }
+    out.push({ s: s as number, w: w as number });
+  }
+  return out;
+}
+
 /** All word positions from `a` to `b` inclusive (either order), across segments. */
 export function expandRange(
   segments: TranscriptSegment[],

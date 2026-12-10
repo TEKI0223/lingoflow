@@ -1,4 +1,4 @@
-import type { SelectedToken } from '@/lib/utils/subtitle-tokens';
+import type { SelectedToken, TokenPosition } from '@/lib/utils/subtitle-tokens';
 
 export const LOOKUP_KINDS = ['word', 'phrase', 'phrasal_verb', 'idiom'] as const;
 export type LookupKind = (typeof LOOKUP_KINDS)[number];
@@ -34,6 +34,8 @@ export interface LookupEditPayload {
   partOfSpeech?: string | null;
   explanation?: string;
   usageNote?: string | null;
+  /** Moves the lookup onto other words in the transcript (the explanation is kept). */
+  positions?: TokenPosition[];
 }
 
 /** A lookup listed in the pocket dictionary, with the video it came from. */
