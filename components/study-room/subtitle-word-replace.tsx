@@ -138,7 +138,6 @@ export function SubtitleWordInput({ wordEdit, onFocusChange }: SubtitleWordInput
           )}
         </button>
       </div>
-      {focused && <p className="text-[11px] text-white/45">{t('wordInputHint')}</p>}
       <SubtitleChangeNote wordEdit={wordEdit} />
     </div>
   );

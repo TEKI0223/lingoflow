@@ -60,8 +60,16 @@ export function LookupSelectionPanel({
               onFocusChange={setTyping}
             />
           )}
-          {!typing && <p className="text-xs text-white/50">{t('selectionHint')}</p>}
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Both hints share one cell, so the card keeps its height when the input takes focus. */}
+          <div className="grid text-xs text-white/50">
+            <p className={cn('[grid-area:1/1]', typing && 'invisible')}>
+              {t('selectionHint')} · {t('keysHint')}
+            </p>
+            {wordEdit && (
+              <p className={cn('[grid-area:1/1]', !typing && 'invisible')}>{t('wordInputHint')}</p>
+            )}
+          </div>
+          <div className="flex items-center gap-2 whitespace-nowrap">
             <button
               type="button"
               onClick={onQuery}
@@ -91,11 +99,10 @@ export function LookupSelectionPanel({
               {wordEdit ? <Rows3 className="h-3.5 w-3.5" /> : <Captions className="h-3.5 w-3.5" />}
               {wordEdit ? t('editWholeLine') : t('editSubtitle')}
             </button>
-            {!typing && <span className="text-[11px] text-white/40">{t('keysHint')}</span>}
             <select
               value={modelId}
               onChange={(e) => onModelChange(e.target.value)}
-              className="ml-auto max-w-[11rem] rounded border border-white/15 bg-black/60 px-1.5 py-0.5 text-[11px] text-white/70"
+              className="ml-auto min-w-0 max-w-[11rem] shrink rounded border border-white/15 bg-black/60 px-1.5 py-0.5 text-[11px] text-white/70"
               aria-label={t('model')}
             >
               {MODEL_OPTIONS.map((m) => (
