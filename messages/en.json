@@ -121,7 +121,16 @@
     "uploadFormatHint": "Supports .srt and .vtt",
     "uploadUnsupported": "Only .srt and .vtt subtitle files are supported for now.",
     "uploadParseFailed": "No valid subtitle cues were found. Check the timestamp format.",
-    "uploadFailed": "Failed to save subtitles. Please try again."
+    "uploadFailed": "Failed to save subtitles. Please try again.",
+    "editLine": "Edit subtitle",
+    "editLineHint": "Enter to save · Esc to cancel",
+    "saveLine": "Save",
+    "cancelEdit": "Cancel",
+    "restoreOriginal": "Restore original",
+    "originalText": "Original: {text}",
+    "editedLine": "Edited subtitle. Original: {text}",
+    "lineEditConflict": "This line was just changed. Reload the page and try again.",
+    "lineEditFailed": "Subtitle not saved: {error}"
   },
   "lookup": {
     "query": "Look up",
@@ -161,7 +170,9 @@
       "phrase": "Phrase",
       "phrasal_verb": "Phrasal verb",
       "idiom": "Idiom"
-    }
+    },
+    "editSubtitle": "Edit subtitle",
+    "editSubtitleHint": "Change the text of this subtitle line"
   },
   "dictionary": {
     "title": "Pocket dictionary",

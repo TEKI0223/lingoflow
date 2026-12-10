@@ -2,6 +2,8 @@ export interface TranscriptSegment {
   start_time: number;
   end_time: number;
   text: string;
+  /** Set on lines edited by hand: the text before the first edit (to show and restore it). */
+  original_text?: string;
 }
 
 /** One spoken word with its own timing (seconds), from YouTube's ASR track. */

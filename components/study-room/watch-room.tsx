@@ -7,6 +7,7 @@ import { useVideoPlayer } from '@/hooks/use-video-player';
 import { useSubtitleLookup } from '@/hooks/use-subtitle-lookup';
 import { useLineLoop } from '@/hooks/use-line-loop';
 import { useWatchShortcuts } from '@/hooks/use-watch-shortcuts';
+import { useLineEdit } from '@/hooks/use-line-edit';
 import { usePlaybackProgress } from '@/hooks/use-playback-progress';
 import { SubtitleUploadPanel } from '@/components/transcript/subtitle-upload-panel';
 import { VideoProgressLine } from '@/components/video/video-progress-line';
@@ -19,6 +20,7 @@ import { SubtitleWordLine } from './subtitle-word-line';
 import { WatchSubtitleList } from './watch-subtitle-list';
 import { FeedbackBanner, type Feedback } from './feedback-banner';
 import { WatchLayoutToggle } from './watch-layout-toggle';
+import { SubtitleLineEditor } from './subtitle-line-editor';
 import { LookupCard } from './lookup-card';
 import { PriorLookupHint } from '@/components/dictionary/prior-lookup-hint';
 import { usePocketDictionary } from '@/components/dictionary/dictionary-provider';
@@ -43,6 +45,19 @@ interface WatchRoomProps {
 const HEADER_IDLE_MS = 1600;
 const LAYOUT_STORAGE_KEY = 'lingo-watch-layout';
 
+/** The line playback is on (or the next one, between lines), moved by `rowOffset` lines. */
+function getCurrentLineIndex(
+  segments: TranscriptSegment[],
+  activeIndex: number,
+  currentTime: number,
+  rowOffset = 0,
+) {
+  const nextIndex = segments.findIndex((segment) => segment.start_time > currentTime);
+  const baseIndex =
+    activeIndex >= 0 ? activeIndex : nextIndex >= 0 ? nextIndex : Math.max(segments.length - 1, 0);
+  return Math.min(Math.max(baseIndex + rowOffset, 0), segments.length - 1);
+}
+
 function getCenteredSubtitleRows(
   segments: TranscriptSegment[],
   activeIndex: number,
@@ -51,10 +66,7 @@ function getCenteredSubtitleRows(
 ) {
   if (segments.length === 0) return [];
 
-  const nextIndex = segments.findIndex((segment) => segment.start_time > currentTime);
-  const baseIndex =
-    activeIndex >= 0 ? activeIndex : nextIndex >= 0 ? nextIndex : Math.max(segments.length - 1, 0);
-  const centerIndex = Math.min(Math.max(baseIndex + rowOffset, 0), segments.length - 1);
+  const centerIndex = getCurrentLineIndex(segments, activeIndex, currentTime, rowOffset);
   const start = Math.max(0, Math.min(centerIndex - 1, segments.length - 3));
 
   return segments.slice(start, start + 3).map((segment, offset) => ({
@@ -78,6 +90,7 @@ export function WatchRoom({
   startTime,
 }: WatchRoomProps) {
   const t = useTranslations('studyRoom');
+  const tTranscript = useTranslations('transcript');
   const locale = useLocale();
   const shellRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -236,6 +249,33 @@ export function WatchRoom({
     return clearHeaderTimer;
   }, [clearHeaderTimer, scheduleHeaderHide]);
 
+  const lineEdit = useLineEdit({
+    videoId,
+    segments: liveSegments,
+    setSegments: setLiveSegments,
+    player,
+    lookup,
+    onError: ({ conflict, message }) =>
+      setFeedback({
+        tone: 'error',
+        text: conflict
+          ? tTranscript('lineEditConflict')
+          : tTranscript('lineEditFailed', { error: message }),
+      }),
+    onDone: focusKeyboardSurface,
+  });
+  const { editingIndex, start: startLineEdit } = lineEdit;
+  const lineEditor =
+    editingIndex !== null && liveSegments[editingIndex] ? (
+      <SubtitleLineEditor
+        key={editingIndex}
+        segment={liveSegments[editingIndex]}
+        variant={isList ? 'list' : 'overlay'}
+        onSave={lineEdit.save}
+        onCancel={lineEdit.cancel}
+      />
+    ) : null;
+
   useWatchShortcuts({
     lookup,
     player,
@@ -243,6 +283,15 @@ export function WatchRoom({
     onToggleLoop: loop.toggle,
     // ↑/↓ only page the overlaid lines; the list layout scrolls on its own.
     onShiftRows: isList ? undefined : (delta) => setRowOffset((offset) => offset + delta),
+    onEditLine: () =>
+      startLineEdit(
+        getCurrentLineIndex(
+          liveSegments,
+          activeSegmentIndex,
+          player.currentTime,
+          isList ? 0 : rowOffset,
+        ),
+      ),
   });
 
   const lookupPanel = lookup.isOpen && (
@@ -270,6 +319,7 @@ export function WatchRoom({
         onSaveAdjust={lookup.saveAdjust}
         onRequeryAdjust={lookup.requeryAdjust}
         onUndoCorrection={lookup.undoCorrection}
+        onEditSubtitle={() => startLineEdit(lookup.selectedLine)}
         onSeek={player.seekTo}
       />
     </>
@@ -369,19 +419,28 @@ export function WatchRoom({
                     <div className="flex w-full flex-col items-center gap-2">
                       {lookupPanel}
                       <div className="pointer-events-auto max-w-[92%] space-y-1 text-center text-white">
-                        {subtitleRows.map(({ segment, index }) => (
-                          <SubtitleWordLine
-                            key={`${segment.start_time}-${index}`}
-                            text={segment.text}
-                            segmentIndex={index}
-                            isActive={index === activeSegmentIndex}
-                            selectionKeys={lookup.selectionKeys}
-                            activeKeys={lookup.activeKeys}
-                            lookupByPosition={lookup.lookupByPosition}
-                            onWordPointerDown={lookup.onWordPointerDown}
-                            onWordPointerEnter={lookup.onWordPointerEnter}
-                          />
-                        ))}
+                        {subtitleRows.map(({ segment, index }) =>
+                          index === editingIndex ? (
+                            <div
+                              key={`${segment.start_time}-${index}`}
+                              className="flex justify-center"
+                            >
+                              {lineEditor}
+                            </div>
+                          ) : (
+                            <SubtitleWordLine
+                              key={`${segment.start_time}-${index}`}
+                              text={segment.text}
+                              segmentIndex={index}
+                              isActive={index === activeSegmentIndex}
+                              selectionKeys={lookup.selectionKeys}
+                              activeKeys={lookup.activeKeys}
+                              lookupByPosition={lookup.lookupByPosition}
+                              onWordPointerDown={lookup.onWordPointerDown}
+                              onWordPointerEnter={lookup.onWordPointerEnter}
+                            />
+                          ),
+                        )}
                       </div>
                     </div>
                   ) : (
@@ -419,6 +478,9 @@ export function WatchRoom({
                 lookupByPosition={lookup.lookupByPosition}
                 onWordPointerDown={lookup.onWordPointerDown}
                 onWordPointerEnter={lookup.onWordPointerEnter}
+                editingIndex={editingIndex}
+                editor={lineEditor}
+                onEditLine={startLineEdit}
               />
             </aside>
           )}

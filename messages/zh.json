@@ -121,7 +121,16 @@
     "uploadFormatHint": "支持 .srt 和 .vtt",
     "uploadUnsupported": "目前只支持 .srt 或 .vtt 字幕文件。",
     "uploadParseFailed": "没有解析到有效字幕，请检查时间轴格式。",
-    "uploadFailed": "字幕保存失败，请重试。"
+    "uploadFailed": "字幕保存失败，请重试。",
+    "editLine": "改字幕",
+    "editLineHint": "Enter 保存 · Esc 取消",
+    "saveLine": "保存",
+    "cancelEdit": "取消",
+    "restoreOriginal": "恢复原文",
+    "originalText": "原文：{text}",
+    "editedLine": "改过的字幕，原文：{text}",
+    "lineEditConflict": "这行字幕刚被改过，请刷新页面后再改",
+    "lineEditFailed": "字幕没保存：{error}"
   },
   "lookup": {
     "query": "查询",
@@ -161,7 +170,9 @@
       "phrase": "短语",
       "phrasal_verb": "短语动词",
       "idiom": "习语"
-    }
+    },
+    "editSubtitle": "改字幕",
+    "editSubtitleHint": "修改这一行字幕的文字"
   },
   "dictionary": {
     "title": "随手词典",

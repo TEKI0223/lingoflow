@@ -147,6 +147,12 @@ export function useSubtitleLookup({
     }
   }, [player, reset]);
 
+  /** Closes the card and leaves playback as it is (e.g. to edit the subtitle line instead). */
+  const close = useCallback(() => {
+    pausedByLookupRef.current = false;
+    reset();
+  }, [reset]);
+
   // Playback resumed some other way (space, click on video): drop the card.
   const isOpen = selection.length > 0 || activeLookupId !== null;
   useEffect(() => {
@@ -382,5 +388,11 @@ export function useSubtitleLookup({
     saveEdit,
     deleteActive,
     dismiss,
+    close,
+    /** Line of the selection, or of the open saved lookup. */
+    selectedLine:
+      selection[0]?.s ??
+      (activeLookupId ? resolvedTokens.get(activeLookupId)?.[0]?.s : undefined) ??
+      null,
   };
 }

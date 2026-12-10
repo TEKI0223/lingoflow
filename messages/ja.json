@@ -121,7 +121,16 @@
     "uploadFormatHint": ".srt と .vtt に対応",
     "uploadUnsupported": "現在対応している字幕ファイルは .srt と .vtt のみです。",
     "uploadParseFailed": "有効な字幕キューを解析できませんでした。タイムスタンプ形式を確認してください。",
-    "uploadFailed": "字幕の保存に失敗しました。もう一度お試しください。"
+    "uploadFailed": "字幕の保存に失敗しました。もう一度お試しください。",
+    "editLine": "字幕を修正",
+    "editLineHint": "Enter で保存 · Esc でキャンセル",
+    "saveLine": "保存",
+    "cancelEdit": "キャンセル",
+    "restoreOriginal": "元に戻す",
+    "originalText": "元の字幕：{text}",
+    "editedLine": "修正済みの字幕。元の字幕：{text}",
+    "lineEditConflict": "この行はたった今変更されました。ページを再読み込みしてからもう一度お試しください。",
+    "lineEditFailed": "字幕を保存できませんでした：{error}"
   },
   "lookup": {
     "query": "調べる",
@@ -161,7 +170,9 @@
       "phrase": "フレーズ",
       "phrasal_verb": "句動詞",
       "idiom": "イディオム"
-    }
+    },
+    "editSubtitle": "字幕を修正",
+    "editSubtitleHint": "この行の字幕の文字を修正します"
   },
   "dictionary": {
     "title": "ポケット辞書",

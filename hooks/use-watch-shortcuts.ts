@@ -12,11 +12,13 @@ interface WatchShortcutOptions {
   onToggleLoop: () => void;
   /** ↑/↓ while paused (theater layout only): show earlier/later lines. */
   onShiftRows?: (delta: number) => void;
+  /** E: edit the current subtitle line. */
+  onEditLine?: () => void;
 }
 
 /**
  * Watch-mode keys: Esc closes or cancels a lookup, Enter looks up / saves an adjusted selection,
- * L loops the current line, Space plays/pauses, ←/→ seek, ↑/↓ page the overlaid lines.
+ * L loops the current line, E edits it, Space plays/pauses, ←/→ seek, ↑/↓ page the overlaid lines.
  */
 export function useWatchShortcuts({
   lookup,
@@ -24,6 +26,7 @@ export function useWatchShortcuts({
   seekStep,
   onToggleLoop,
   onShiftRows,
+  onEditLine,
 }: WatchShortcutOptions) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -75,6 +78,12 @@ export function useWatchShortcuts({
         return;
       }
 
+      if (e.key.toLowerCase() === 'e' && plain && !e.shiftKey && !e.repeat && onEditLine) {
+        e.preventDefault();
+        onEditLine();
+        return;
+      }
+
       if (
         (e.key === 'ArrowUp' || e.key === 'ArrowDown') &&
         plain &&
@@ -100,5 +109,5 @@ export function useWatchShortcuts({
 
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [lookup, onShiftRows, onToggleLoop, player, seekStep]);
+  }, [lookup, onEditLine, onShiftRows, onToggleLoop, player, seekStep]);
 }

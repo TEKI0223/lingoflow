@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Loader2, Pencil, Search, TextSelect, Trash2, Undo2, X } from 'lucide-react';
+import { Captions, Loader2, Pencil, Search, TextSelect, Trash2, Undo2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatTime } from '@/lib/utils/format';
 import { MODEL_OPTIONS } from '@/lib/ai/models';
@@ -36,6 +36,8 @@ interface LookupCardProps {
   onSaveAdjust: () => Promise<void>;
   onRequeryAdjust: () => Promise<void>;
   onUndoCorrection: () => Promise<void>;
+  /** Opens the editor for the subtitle line the lookup is on. */
+  onEditSubtitle: () => void;
 }
 
 const fieldClass =
@@ -63,6 +65,7 @@ export function LookupCard({
   onSaveAdjust,
   onRequeryAdjust,
   onUndoCorrection,
+  onEditSubtitle,
 }: LookupCardProps) {
   const t = useTranslations('lookup');
   const [editing, setEditing] = useState(false);
@@ -333,6 +336,16 @@ export function LookupCard({
               {lookup.model ? ` · ${lookup.model}` : ''}
             </span>
             <div className="ml-auto flex items-center gap-1">
+              <button
+                type="button"
+                onClick={onEditSubtitle}
+                disabled={busy}
+                title={t('editSubtitleHint')}
+                className={cn(buttonClass, 'text-white/80 hover:bg-white/10')}
+              >
+                <Captions className="h-3.5 w-3.5" />
+                {t('editSubtitle')}
+              </button>
               <button
                 type="button"
                 onClick={onStartAdjust}

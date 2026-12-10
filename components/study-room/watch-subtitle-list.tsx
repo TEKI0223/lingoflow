@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { Lock, MousePointerClick, Pause, Play, Unlock } from 'lucide-react';
+import { Lock, MousePointerClick, Pause, Pencil, Play, Unlock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -28,6 +28,10 @@ interface WatchSubtitleListProps {
   lookupByPosition: Map<string, WordLookup>;
   onWordPointerDown: (pos: TokenPosition, mods: WordPointerModifiers) => void;
   onWordPointerEnter: (pos: TokenPosition) => void;
+  /** The line being edited, shown as `editor` in place of its words. */
+  editingIndex: number | null;
+  editor: ReactNode;
+  onEditLine: (index: number) => void;
 }
 
 /** Watch mode's list layout: the whole transcript, following playback, with selectable words. */
@@ -44,6 +48,9 @@ export function WatchSubtitleList({
   lookupByPosition,
   onWordPointerDown,
   onWordPointerEnter,
+  editingIndex,
+  editor,
+  onEditLine,
 }: WatchSubtitleListProps) {
   const t = useTranslations('transcript');
   const [follow, setFollow] = useState(true);
@@ -123,12 +130,14 @@ export function WatchSubtitleList({
         {segments.map((segment, index) => {
           const isActive = index === activeSegmentIndex;
           const showPause = isActive && isPlaying;
+          const isEditing = index === editingIndex;
+          const original = segment.original_text;
           return (
             <div
               key={`${segment.start_time}-${index}`}
               ref={isActive ? activeRowRef : null}
               className={cn(
-                'flex items-start gap-2 rounded-lg border-l-2 px-2 py-1.5 transition-colors',
+                'group flex items-start gap-2 rounded-lg border-l-2 px-2 py-1.5 transition-colors',
                 isActive ? 'bg-primary/5' : 'border-transparent',
                 isActive && (loopIndex === index ? 'border-amber-500' : 'border-primary'),
               )}
@@ -151,17 +160,38 @@ export function WatchSubtitleList({
                   <Play className="h-3 w-3 fill-current" />
                 )}
               </button>
-              <SubtitleWordLine
-                variant="list"
-                text={segment.text}
-                segmentIndex={index}
-                isActive={isActive}
-                selectionKeys={selectionKeys}
-                activeKeys={activeKeys}
-                lookupByPosition={lookupByPosition}
-                onWordPointerDown={onWordPointerDown}
-                onWordPointerEnter={onWordPointerEnter}
-              />
+              {isEditing ? (
+                editor
+              ) : (
+                <>
+                  <SubtitleWordLine
+                    variant="list"
+                    text={segment.text}
+                    segmentIndex={index}
+                    isActive={isActive}
+                    selectionKeys={selectionKeys}
+                    activeKeys={activeKeys}
+                    lookupByPosition={lookupByPosition}
+                    onWordPointerDown={onWordPointerDown}
+                    onWordPointerEnter={onWordPointerEnter}
+                  />
+                  {/* Always shown on edited lines (hover: the original text); otherwise on hover. */}
+                  <button
+                    type="button"
+                    onClick={() => onEditLine(index)}
+                    title={original ? t('editedLine', { text: original }) : `${t('editLine')} (E)`}
+                    aria-label={t('editLine')}
+                    className={cn(
+                      'ml-auto mt-1 shrink-0 rounded p-1 transition-opacity hover:bg-muted focus-visible:opacity-100',
+                      original
+                        ? 'text-amber-600 opacity-70 hover:opacity-100 dark:text-amber-300'
+                        : 'text-muted-foreground opacity-0 hover:text-foreground group-hover:opacity-100',
+                    )}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                </>
+              )}
             </div>
           );
         })}
