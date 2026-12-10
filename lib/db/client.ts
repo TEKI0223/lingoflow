@@ -1,25 +1,15 @@
 import 'server-only';
 
-import { mkdirSync } from 'node:fs';
-import path from 'node:path';
 import { createClient, type Client, type InArgs, type InStatement, type Row } from '@libsql/client';
+import { databaseUrl } from '@/lib/db/location';
 import { migrate } from '@/lib/db/migrate';
 
 /**
  * The app's database: a local SQLite file through libSQL (Turso's SQLite).
  * Set LINGOFLOW_DB_URL to use another file (`file:/path/to.db`) or a Turso
- * database (`libsql://…` with TURSO_AUTH_TOKEN).
+ * database (`libsql://…` with TURSO_AUTH_TOKEN). See lib/db/location.ts.
  */
-export const DEFAULT_DB_PATH = path.join(process.cwd(), '.local', 'lingoflow.db');
-
 let clientPromise: Promise<Client> | null = null;
-
-function databaseUrl(): string {
-  const url = process.env.LINGOFLOW_DB_URL;
-  if (url) return url;
-  mkdirSync(path.dirname(DEFAULT_DB_PATH), { recursive: true });
-  return `file:${DEFAULT_DB_PATH}`;
-}
 
 async function open(): Promise<Client> {
   const client = createClient({

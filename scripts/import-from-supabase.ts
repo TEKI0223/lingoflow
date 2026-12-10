@@ -7,10 +7,9 @@
  * Needs NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env.local.
  * Refuses to run if the target database already has users.
  */
-import { mkdirSync } from 'node:fs';
-import path from 'node:path';
 import { createClient as createLibsql, type InStatement } from '@libsql/client';
 import { createClient as createSupabase } from '@supabase/supabase-js';
+import { databaseUrl } from '../lib/db/location';
 import { migrate } from '../lib/db/migrate';
 
 process.loadEnvFile?.('.env.local');
@@ -22,9 +21,7 @@ if (!SUPABASE_URL || !SERVICE_KEY) {
   process.exit(1);
 }
 
-const dbPath = path.join(process.cwd(), '.local', 'lingoflow.db');
-const dbUrl = process.env.LINGOFLOW_DB_URL || `file:${dbPath}`;
-if (!process.env.LINGOFLOW_DB_URL) mkdirSync(path.dirname(dbPath), { recursive: true });
+const dbUrl = databaseUrl();
 
 const supabase = createSupabase(SUPABASE_URL, SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },

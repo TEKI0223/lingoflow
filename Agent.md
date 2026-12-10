@@ -25,6 +25,7 @@ LingoFlow 是一个个人使用的英语学习软件，核心目标是帮助用�
 - `npm run dev` / `npm start` 只监听本机（127.0.0.1）。
 - `npm run dev:lan` / `npm run start:lan` 监听局域网 IPv4（0.0.0.0），供家里其它设备访问。
 - `npm run build` 检查生产构建。
+- `npm run db:backup` 立即备份一次数据库（平时服务运行时每天自动备份，见下方“备份”）。
 - `npm run db:import` 一次性把旧 Supabase 数据导入本地数据库（只读 Supabase；目标库已有用户时拒绝执行）。
 - `npm run lint` 运行 ESLint。
 - `npm run format:check` 检查 Prettier 格式。
@@ -33,6 +34,7 @@ LingoFlow 是一个个人使用的英语学习软件，核心目标是帮助用�
 本地环境变量写在 `.env.local`，参考 `.env.example`。
 
 - `LINGOFLOW_DB_URL` 可选；默认 `file:.local/lingoflow.db`。也可指向另一个文件或 Turso 数据库（`libsql://…`，配合 `TURSO_AUTH_TOKEN`）。
+- `LINGOFLOW_BACKUP_DIR` 可选；备份目录，默认 iCloud Drive 的 `LingoFlow Backups`，设为 `off` 关闭。
 - `NEXT_PUBLIC_SUPABASE_URL`、`SUPABASE_SERVICE_ROLE_KEY` 只给 `npm run db:import` 用，应用本身不再连接 Supabase。
 - `BILIBILI_COOKIE` 可选；只有当 Bilibili 字幕访问需要登录 cookie 时才需要。
 - `GEMINI_API_KEY`、`OPENAI_API_KEY`、`DEEPSEEK_API_KEY` 可选；只在选用对应模型时需要。
@@ -47,6 +49,12 @@ LingoFlow 是一个个人使用的英语学习软件，核心目标是帮助用�
 - `proxy.ts`（Next 16 里 middleware 改名为 proxy）：拒绝非本机/局域网地址（`lib/net/local-network.ts`），未选用户时把受保护页面重定向到开始页。这个地址检查只是第二道防线（`X-Forwarded-For` 可被伪造），真正的保护是监听地址：`start` 只听 127.0.0.1，`start:lan` 只听 IPv4，躲在路由器 NAT 后面。
 - **在咖啡馆、酒店、机场等公共 Wi-Fi 上只用 `npm start`（或 `npm run dev`），不要用 `start:lan` / `dev:lan`**：同一网络里的陌生人也算“局域网”，没有密码就能看到并修改所有数据。
 - 视频库（`videos`、`transcripts`）所有用户共享；`user_*` 表按 `user_id` 归属。
+
+## 备份
+
+- `instrumentation.ts` 在服务启动时调用 `lib/db/backup.ts` 的 `scheduleBackups()`：启动 2 分钟后检查一次，之后每小时检查；距上次备份超过一天且数据库有变化时，用 `VACUUM INTO` 写一份快照到备份目录（先写 `.partial` 再改名），保留最近 14 份。
+- 不要把正在使用的数据库文件本身放进 iCloud / Dropbox 同步目录：同步工具会在写入途中复制 `-wal` 文件，可能弄坏数据库。只同步备份副本。
+- 恢复：停掉服务，删掉 `.local/` 里的 `lingoflow.db`、`-wal`、`-shm`，把某份备份复制成 `.local/lingoflow.db`。
 
 ## 给 AI / Agent 的工作指令
 
