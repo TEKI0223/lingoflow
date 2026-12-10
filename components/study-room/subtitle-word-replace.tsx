@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Check, Loader2, Rows3, Undo2, X } from 'lucide-react';
+import { Captions, Check, Loader2, Rows3, Undo2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { cleanLineText, MAX_LINE_LENGTH } from '@/lib/utils/line-edit';
 import type { SubtitleFixAction } from '@/hooks/use-subtitle-fix';
@@ -91,6 +91,7 @@ export function SubtitleWordInput({ wordEdit, onFocusChange }: SubtitleWordInput
   return (
     <div className="space-y-1">
       <div className="flex items-center gap-1.5">
+        <Captions className="h-3.5 w-3.5 shrink-0 text-white/50" />
         <input
           ref={inputRef}
           value={value}
@@ -139,7 +140,12 @@ export function SubtitleWordInput({ wordEdit, onFocusChange }: SubtitleWordInput
           )}
         </button>
       </div>
-      <SubtitleChangeNote wordEdit={wordEdit} />
+      {/* Indented past the icon, under the input. */}
+      {wordEdit.original !== null && (
+        <div className="pl-5">
+          <SubtitleChangeNote wordEdit={wordEdit} />
+        </div>
+      )}
     </div>
   );
 }

@@ -92,6 +92,8 @@ export function LookupSelectionPanel({
               placeholder={t('questionPlaceholder')}
               className="min-w-0 flex-1 rounded-md border border-white/15 bg-white/5 px-2 py-1 text-sm text-white placeholder:text-white/35 focus:border-sky-300 focus:outline-none"
             />
+            {/* As wide as the words input's save button, so the two inputs line up. */}
+            {wordEdit && <span aria-hidden className="w-[26px] shrink-0" />}
           </div>
           {/* The hints share one cell, so the card keeps its height when an input takes focus. */}
           <div className="grid text-xs text-white/50">
