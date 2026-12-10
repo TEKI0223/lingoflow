@@ -1,14 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState, useMemo } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { ScrollText, MousePointerClick, Check, Sparkles } from 'lucide-react';
-import { DictionaryPopover } from '@/components/scribe/dictionary-popover';
+import { ScrollText, MousePointerClick, Check } from 'lucide-react';
 import { FillSegmentRow, type HintLevel } from './fill-segment-row';
-import type { TranscriptSegment, DragState } from '@/types/transcript';
-import type { VocabularyExplanation } from '@/lib/ai/services';
+import type { TranscriptSegment } from '@/types/transcript';
 
 // ── Props ─────────────────────────────────────────────────────────────────────
 
@@ -18,18 +16,6 @@ interface FillPanelProps {
   onSegmentClick: (time: number) => void;
   isLoading?: boolean;
   errorMessage?: string;
-  // Shared CC marking state
-  selectedPositionKeys?: Set<string>;
-  selectionCount?: number;
-  definitions?: Record<string, VocabularyExplanation>;
-  /** Position-keyed map "segIdx-wordIdx" → definition (CC mode). */
-  definitionPositionMap?: Map<string, VocabularyExplanation>;
-  dragState?: DragState | null;
-  onDragStart?: (segIdx: number, wordIdx: number) => void;
-  onDragEnter?: (segIdx: number, wordIdx: number) => void;
-  onDragEnd?: () => void;
-  onExplainWords?: () => void;
-  onClearWords?: () => void;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -40,16 +26,6 @@ export function FillPanel({
   onSegmentClick,
   isLoading = false,
   errorMessage,
-  selectedPositionKeys,
-  selectionCount = 0,
-  definitions = {},
-  definitionPositionMap,
-  dragState,
-  onDragStart,
-  onDragEnter,
-  onDragEnd,
-  onExplainWords,
-  onClearWords,
 }: FillPanelProps) {
   const t = useTranslations('studyRoom');
   const tTranscript = useTranslations('transcript');
@@ -59,30 +35,6 @@ export function FillPanel({
   const [answers, setAnswers] = useState<Map<number, Map<number, string>>>(new Map());
   const [checkedSegments, setCheckedSegments] = useState<Set<number>>(new Set());
   const [isAutoScrollEnabled, setIsAutoScrollEnabled] = useState(true);
-
-  // Definition popover state (panel-level, so it appears above scroll container)
-  const [popup, setPopup] = useState<{
-    visible: boolean;
-    x: number;
-    y: number;
-    wordData?: VocabularyExplanation;
-  }>({ visible: false, x: 0, y: 0 });
-
-  const definitionKeyMap = useMemo(() => {
-    const map = new Map<string, VocabularyExplanation>();
-    Object.entries(definitions).forEach(([k, v]) => map.set(k.toLowerCase(), v));
-    return map;
-  }, [definitions]);
-
-  const handleDefinitionClick = (cleanWord: string, x: number, y: number) => {
-    const wordData = definitionKeyMap.get(cleanWord.toLowerCase());
-    if (!wordData) return;
-    setPopup((prev) =>
-      prev.visible && prev.wordData === wordData
-        ? { ...prev, visible: false }
-        : { visible: true, x, y, wordData },
-    );
-  };
 
   const activeRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -191,16 +143,6 @@ export function FillPanel({
           </div>
 
           <div className="flex items-center gap-1">
-            {selectionCount > 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 text-xs px-2 text-muted-foreground"
-                onClick={onClearWords}
-              >
-                {tTranscript('clearSelection')}
-              </Button>
-            )}
             <Button
               variant="ghost"
               size="icon"
@@ -222,10 +164,6 @@ export function FillPanel({
       <div
         ref={containerRef}
         className="flex-1 overflow-y-auto px-2 py-2 scroll-smooth custom-scrollbar"
-        onMouseUp={() => onDragEnd?.()}
-        onMouseLeave={() => {
-          if (dragState) onDragEnd?.();
-        }}
       >
         <div className="flex flex-col gap-0.5">
           {segments.map((segment, idx) => (
@@ -235,7 +173,6 @@ export function FillPanel({
             >
               <FillSegmentRow
                 segment={segment}
-                index={idx}
                 isActive={idx === activeSegmentIndex}
                 onSeek={onSegmentClick}
                 hintLevel={hintLevel}
@@ -244,14 +181,6 @@ export function FillPanel({
                 isChecked={checkedSegments.has(idx)}
                 onCheck={() => handleCheck(idx)}
                 onRetry={() => handleRetry(idx)}
-                selectedPositionKeys={selectedPositionKeys}
-                definitionKeyMap={definitionPositionMap ? undefined : definitionKeyMap}
-                definitionPositionMap={definitionPositionMap}
-                onDefinitionClick={handleDefinitionClick}
-                dragState={dragState}
-                onDragStart={onDragStart}
-                onDragEnter={onDragEnter}
-                onDragEnd={onDragEnd}
               />
             </div>
           ))}
@@ -277,31 +206,6 @@ export function FillPanel({
           </Button>
         </div>
       )}
-
-      {/* "Explain N words" floating button */}
-      {selectionCount > 0 && (
-        <div
-          className={`absolute ${!isAutoScrollEnabled && activeSegmentIndex >= 0 ? 'bottom-16' : 'bottom-4'} left-0 right-0 flex justify-center px-4 animate-in fade-in slide-in-from-bottom-2 z-10`}
-        >
-          <Button
-            size="sm"
-            onClick={onExplainWords}
-            className="h-9 shadow-lg gap-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            {tTranscript('explainWords', { count: selectionCount })}
-          </Button>
-        </div>
-      )}
-
-      {/* Definition popover */}
-      <DictionaryPopover
-        visible={popup.visible}
-        x={popup.x}
-        y={popup.y}
-        wordData={popup.wordData}
-        onClose={() => setPopup((prev) => ({ ...prev, visible: false }))}
-      />
     </div>
   );
 }

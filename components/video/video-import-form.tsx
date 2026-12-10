@@ -5,7 +5,11 @@ import { useLocale, useTranslations } from 'next-intl';
 import { importVideo, type ImportVideoState } from '@/app/actions/import-video';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { parseVideoEntryMode, type VideoEntryMode } from '@/lib/study-room/study-mode-routing';
+import {
+  parseVideoEntryMode,
+  VIDEO_ENTRY_MODES,
+  type VideoEntryMode,
+} from '@/lib/study-room/study-mode-routing';
 import { Loader2, ArrowRight } from 'lucide-react';
 
 const INITIAL_STATE: ImportVideoState = {};
@@ -14,7 +18,7 @@ const ENTRY_MODE_STORAGE_KEY = 'lingoflow-dashboard-entry-mode';
 export function VideoImportForm() {
   const t = useTranslations('dashboard');
   const locale = useLocale();
-  const [entryMode, setEntryMode] = useState<VideoEntryMode>('cc');
+  const [entryMode, setEntryMode] = useState<VideoEntryMode>('watch');
 
   // Server Action error codes → i18n strings
   const ERROR_MESSAGES: Record<string, string> = {
@@ -48,34 +52,21 @@ export function VideoImportForm() {
   return (
     <div className="w-full max-w-2xl">
       <div className="mb-3 flex flex-wrap items-center justify-center gap-2 text-xs">
-        <div className="flex items-center gap-1.5">
-          <div className="flex items-center rounded-full border border-border bg-background p-0.5">
-            {(['cc', 'scribe', 'fill'] as const).map((studyMode) => (
-              <button
-                key={studyMode}
-                type="button"
-                onClick={() => handleEntryModeChange(studyMode)}
-                className={`rounded-full px-3 py-1 font-medium transition-colors ${
-                  entryMode === studyMode
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {t(`entryMode.${studyMode}`)}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={() => handleEntryModeChange('cinema')}
-            className={`rounded-full border px-3 py-1 font-medium transition-colors ${
-              entryMode === 'cinema'
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground'
-            }`}
-          >
-            {t('entryMode.cinema')}
-          </button>
+        <div className="flex items-center rounded-full border border-border bg-background p-0.5">
+          {VIDEO_ENTRY_MODES.map((studyMode) => (
+            <button
+              key={studyMode}
+              type="button"
+              onClick={() => handleEntryModeChange(studyMode)}
+              className={`rounded-full px-3 py-1 font-medium transition-colors ${
+                entryMode === studyMode
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {t(`entryMode.${studyMode}`)}
+            </button>
+          ))}
         </div>
       </div>
 

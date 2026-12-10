@@ -7,12 +7,10 @@
  * Safe to import from client components.
  */
 export const AI_FEATURES = {
-  /** Cinema mode: look up selected words and phrases (/api/ai/lookup). */
+  /** Watch mode: look up selected words and phrases (/api/ai/lookup). */
   lookup: true,
   /** "Enhance subtitles" → "Call API" mode (/api/ai/enhance). */
   enhance: false,
-  /** Vocabulary explanations (/api/ai/explain); no UI calls it at the moment. */
-  explain: false,
 } as const;
 
 export type AIFeature = keyof typeof AI_FEATURES;

@@ -17,7 +17,7 @@ interface PriorLookupHintProps {
 }
 
 /**
- * Above the cinema lookup card: says when the selected word was looked up
+ * Above the lookup card: says when the selected word was looked up
  * before (any video, any inflected form) and shows the last explanation, so
  * the old record can be reviewed before querying again.
  */

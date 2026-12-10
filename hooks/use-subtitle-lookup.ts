@@ -27,7 +27,7 @@ export interface WordPointerModifiers {
   ctrlKey: boolean;
 }
 
-interface UseCinemaLookupOptions {
+interface UseSubtitleLookupOptions {
   videoId: string;
   segments: TranscriptSegment[];
   initialLookups: WordLookup[];
@@ -36,17 +36,17 @@ interface UseCinemaLookupOptions {
 }
 
 /**
- * Selection + AI lookup state for cinema-mode subtitles: click a word, drag or
+ * Selection + AI lookup state for watch-mode subtitles: click a word, drag or
  * Shift+click across lines for a phrase, Cmd/Ctrl+click for separate words.
  * Lookups are saved by the server as soon as they return.
  */
-export function useCinemaLookup({
+export function useSubtitleLookup({
   videoId,
   segments,
   initialLookups,
   player,
   locale,
-}: UseCinemaLookupOptions) {
+}: UseSubtitleLookupOptions) {
   const [lookups, setLookups] = useState<WordLookup[]>(initialLookups);
   const [selection, setSelection] = useState<TokenPosition[]>([]);
   const [activeLookupId, setActiveLookupId] = useState<string | null>(null);

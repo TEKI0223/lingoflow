@@ -1,11 +1,7 @@
 import type { TranscriptSegment } from '@/types/transcript';
 import { generateAIText } from './client';
-import { getEnhancementPrompt, getExplainDictationPrompt } from './prompts';
-import {
-  chunkSegmentsForEnhancement,
-  reconstructSegmentsFromGroupings,
-  stripJsonFences,
-} from './enhance-format';
+import { getEnhancementPrompt } from './prompts';
+import { chunkSegmentsForEnhancement, reconstructSegmentsFromGroupings } from './enhance-format';
 
 export interface EnhancementResult {
   segments: TranscriptSegment[];
@@ -106,36 +102,5 @@ export async function enhanceSubtitlesForLearners(
     const message = error instanceof Error ? error.message : 'Unknown error';
     console.error('[AI Service: Enhance] Failed:', message);
     return { segments, enhanced: false, error: message };
-  }
-}
-
-export interface VocabularyExplanation {
-  original_text: string;
-  canonical_form: string;
-  explanation: string;
-}
-
-/**
- * Business Service: Explain highlighted vocabulary in dictation texts.
- */
-export async function explainTextVocabulary(
-  text: string,
-  wordsToExplain: string[],
-  locale: string = 'zh',
-  modelId?: string,
-): Promise<Record<string, VocabularyExplanation>> {
-  if (!text || wordsToExplain.length === 0) return {};
-
-  try {
-    const promptTemplate = getExplainDictationPrompt(locale);
-    const prompt = promptTemplate
-      .replace('{{text}}', text)
-      .replace('{{words}}', JSON.stringify(wordsToExplain, null, 2));
-
-    const responseText = await generateAIText(prompt, { modelId });
-    return JSON.parse(stripJsonFences(responseText));
-  } catch (error) {
-    console.error('[AI Service: Explain] Failed:', error);
-    return {};
   }
 }

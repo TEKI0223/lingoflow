@@ -98,7 +98,7 @@ export async function insertVideo(videoData: VideoInsertData): Promise<{ id: str
 
 /**
  * Delete a video by its internal DB id.
- * Related transcripts, annotations, lookups and dictations go with it (foreign-key cascades).
+ * Related transcripts and lookups go with it (foreign-key cascades).
  */
 export async function deleteVideoById(videoId: string) {
   await run('DELETE FROM videos WHERE id = ?', [videoId]);

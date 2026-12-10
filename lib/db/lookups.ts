@@ -348,14 +348,13 @@ export async function updateLookup(id: string, payload: LookupEditPayload): Prom
   return toWordLookup(updated);
 }
 
-/** Removes a lexeme row nothing refers to any more (no lookups, no CC/Scribe annotations). */
+/** Removes a lexeme row no lookup refers to any more. */
 async function deleteVocabularyIfOrphaned(userId: string, vocabularyId: string) {
   await run(
     `DELETE FROM user_vocabulary
      WHERE id = ? AND user_id = ?
-       AND NOT EXISTS (SELECT 1 FROM user_lookups WHERE vocabulary_id = ?)
-       AND NOT EXISTS (SELECT 1 FROM user_annotations WHERE vocabulary_id = ?)`,
-    [vocabularyId, userId, vocabularyId, vocabularyId],
+       AND NOT EXISTS (SELECT 1 FROM user_lookups WHERE vocabulary_id = ?)`,
+    [vocabularyId, userId, vocabularyId],
   );
 }
 

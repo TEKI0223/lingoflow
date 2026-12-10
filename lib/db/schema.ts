@@ -159,4 +159,17 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_user_lookups_vocabulary ON user_lookups(vocabulary_id)`,
     ],
   },
+  {
+    version: 2,
+    name: 'drop CC/Scribe annotations, dictations and the vocabulary only they used',
+    // 12-10: the merged watch mode keeps only lookups. Old CC/Scribe word lists had no
+    // video or sentence to go back to, so they were dropped rather than migrated
+    // (snapshot: lingoflow-before-phase1.db in the backup folder).
+    statements: [
+      `DROP TABLE user_annotations`,
+      `DROP TABLE user_dictations`,
+      `DELETE FROM user_vocabulary
+       WHERE id NOT IN (SELECT vocabulary_id FROM user_lookups WHERE vocabulary_id IS NOT NULL)`,
+    ],
+  },
 ];

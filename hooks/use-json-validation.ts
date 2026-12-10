@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export type JsonValidationMode = 'segments' | 'vocabulary';
-
 export type JsonValidationStatus = 'idle' | 'valid' | 'invalid';
 
 export interface JsonValidationState {
@@ -145,22 +143,12 @@ function extractErrorLocation(text: string, error: SyntaxError): ErrorLocation |
   return null;
 }
 
-function countItems(parsed: unknown, mode: JsonValidationMode): number | null {
-  if (mode === 'segments') {
-    if (!Array.isArray(parsed)) return null;
-    return parsed.length;
-  }
-  // vocabulary: object or array
-  if (Array.isArray(parsed)) return parsed.length;
-  if (parsed && typeof parsed === 'object') return Object.keys(parsed).length;
-  return null;
+/** Pasted subtitle groupings are a JSON array; anything else has no item count. */
+function countItems(parsed: unknown): number | null {
+  return Array.isArray(parsed) ? parsed.length : null;
 }
 
-export function useJsonValidation(
-  text: string,
-  mode: JsonValidationMode,
-  debounceMs = 400,
-): JsonValidationState {
+export function useJsonValidation(text: string, debounceMs = 400): JsonValidationState {
   const [validation, setValidation] = useState<ValidationSnapshot>(EMPTY_VALIDATION_STATE);
   const errorCharPosRef = useRef<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -177,7 +165,7 @@ export function useJsonValidation(
     timerRef.current = setTimeout(() => {
       try {
         const parsed = JSON.parse(text);
-        const count = countItems(parsed, mode);
+        const count = countItems(parsed);
         setValidation({
           status: 'valid',
           errorLine: null,
@@ -195,7 +183,7 @@ export function useJsonValidation(
         if (fixed !== text) {
           try {
             const parsedFixed = JSON.parse(fixed);
-            const count = countItems(parsedFixed, mode);
+            const count = countItems(parsedFixed);
             setValidation({
               status: 'valid',
               errorLine: null,
@@ -233,7 +221,7 @@ export function useJsonValidation(
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [text, mode, debounceMs, hasText]);
+  }, [text, debounceMs, hasText]);
 
   const jumpToError = useCallback((textareaEl: HTMLTextAreaElement | null) => {
     if (!textareaEl || errorCharPosRef.current === null) return;

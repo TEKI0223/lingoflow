@@ -15,33 +15,7 @@ export function formatTime(totalSeconds: number): string {
   return `${minutes}:${pad(seconds)}`;
 }
 
-/**
- * Truncate text to a maximum length, adding ellipsis if needed.
- */
-export function truncate(text: string, maxLength: number): string {
-  if (text.length <= maxLength) return text;
-  return text.slice(0, maxLength - 1) + '…';
-}
-
-/**
- * Normalize a raw word token for vocabulary selection:
- * strips leading/trailing punctuation and converts to lowercase.
- */
-export function normalizeWord(raw: string): string {
-  return raw.replace(/^[.,!?;:'"()[\]{}<>]+|[.,!?;:'"()[\]{}<>]+$/g, '').toLowerCase();
-}
-
-export const DASH_SEPARATOR_REGEX = /[-—]/;
-export const DASH_SEPARATOR_CAPTURE_REGEX = /([-—])/;
-
-export function hasDashSeparator(raw: string): boolean {
-  return DASH_SEPARATOR_REGEX.test(raw);
-}
-
-/**
- * Strip leading/trailing punctuation from a token while preserving original casing.
- * Used when building display text for CC selections.
- */
+/** Strip leading/trailing punctuation from a subtitle token while preserving its casing. */
 export function stripPunctuation(raw: string): string {
   return raw.replace(/^[.,!?;:'"()[\]{}<>]+|[.,!?;:'"()[\]{}<>]+$/g, '');
 }

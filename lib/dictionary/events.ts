@@ -2,7 +2,7 @@ import type { WordLookup } from '@/types/lookup';
 
 /**
  * Browser-wide notifications about saved lookups changing, so the pocket
- * dictionary and the cinema subtitles stay in step whichever one made the change.
+ * dictionary and the watch-mode subtitles stay in step whichever one made the change.
  */
 export type LookupsChange =
   | { type: 'created'; lookup: WordLookup; videoExtId: string }

@@ -43,7 +43,7 @@ export function DashboardVideoLibrary({ videos: initialVideos }: DashboardVideoL
   const [selectedSource, setSelectedSource] = useState<string | null>(null);
   const [selectedChannel, setSelectedChannel] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'channels'>('grid');
-  const [entryMode, setEntryMode] = useState<VideoEntryMode>('cc');
+  const [entryMode, setEntryMode] = useState<VideoEntryMode>('watch');
   const [channelsExpanded, setChannelsExpanded] = useState(false);
 
   useEffect(() => {

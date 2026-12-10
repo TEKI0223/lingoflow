@@ -3,11 +3,13 @@
 import { memo } from 'react';
 import { cn } from '@/lib/utils';
 import { positionKey, splitSegmentTokens, type TokenPosition } from '@/lib/utils/subtitle-tokens';
-import type { WordPointerModifiers } from '@/hooks/use-cinema-lookup';
+import type { WordPointerModifiers } from '@/hooks/use-subtitle-lookup';
 import type { WordLookup } from '@/types/lookup';
 
-interface CinemaSubtitleLineProps {
+interface SubtitleWordLineProps {
   text: string;
+  /** `overlay`: white text on the video (theater). `list`: a row of the transcript list. */
+  variant?: 'overlay' | 'list';
   segmentIndex: number;
   isActive: boolean;
   selectionKeys: Set<string>;
@@ -17,9 +19,27 @@ interface CinemaSubtitleLineProps {
   onWordPointerEnter: (pos: TokenPosition) => void;
 }
 
+const LINE_STYLES = {
+  overlay: {
+    line: 'rounded bg-black/55 px-2.5 py-1 shadow-[0_2px_10px_rgba(0,0,0,0.65)] [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]',
+    active: 'text-base font-semibold text-white sm:text-lg',
+    inactive: 'text-sm text-white/70 sm:text-base',
+    hover: 'hover:bg-white/15',
+    underline: 'decoration-indigo-300',
+  },
+  list: {
+    line: 'text-[15px]',
+    active: 'text-foreground',
+    inactive: 'text-foreground/75',
+    hover: 'hover:bg-primary/10',
+    underline: 'decoration-indigo-400',
+  },
+} as const;
+
 /** One subtitle line rendered as selectable words, with saved lookups underlined. */
-export const CinemaSubtitleLine = memo(function CinemaSubtitleLine({
+export const SubtitleWordLine = memo(function SubtitleWordLine({
   text,
+  variant = 'overlay',
   segmentIndex,
   isActive,
   selectionKeys,
@@ -27,16 +47,16 @@ export const CinemaSubtitleLine = memo(function CinemaSubtitleLine({
   lookupByPosition,
   onWordPointerDown,
   onWordPointerEnter,
-}: CinemaSubtitleLineProps) {
+}: SubtitleWordLineProps) {
   let wordIndex = 0;
+  const style = LINE_STYLES[variant];
 
   return (
     <p
       className={cn(
-        'select-none rounded bg-black/55 px-2.5 py-1 leading-relaxed shadow-[0_2px_10px_rgba(0,0,0,0.65)] [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]',
-        isActive
-          ? 'text-base font-semibold text-white sm:text-lg'
-          : 'text-sm text-white/70 sm:text-base',
+        'select-none leading-relaxed',
+        style.line,
+        isActive ? style.active : style.inactive,
       )}
     >
       {splitSegmentTokens(text).map((token, i) => {
@@ -69,8 +89,9 @@ export const CinemaSubtitleLine = memo(function CinemaSubtitleLine({
                 ? 'bg-indigo-500/80 text-white'
                 : isActiveLookup
                   ? 'bg-indigo-400/35'
-                  : 'hover:bg-white/15',
-              saved && 'underline decoration-indigo-300 decoration-2 underline-offset-[5px]',
+                  : style.hover,
+              saved && 'underline decoration-2 underline-offset-[5px]',
+              saved && style.underline,
               saved && saved.tokens.length > 1 && 'decoration-dashed',
             )}
           >

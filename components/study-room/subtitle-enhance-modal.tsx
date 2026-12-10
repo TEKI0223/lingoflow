@@ -100,7 +100,7 @@ export function SubtitleEnhanceModal({
   });
   const pasteTextareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const jsonValidation = useJsonValidation(step === 'manual_paste' ? pastedJson : '', 'segments');
+  const jsonValidation = useJsonValidation(step === 'manual_paste' ? pastedJson : '');
 
   // Apply auto-corrected text back to the textarea when the hook fixes it
   useEffect(() => {

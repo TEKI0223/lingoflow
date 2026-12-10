@@ -3,11 +3,8 @@
 import { useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { Play } from 'lucide-react';
-import { formatTime, stripPunctuation } from '@/lib/utils/format';
-import { DictionaryPopover } from '@/components/scribe/dictionary-popover';
-import { useState } from 'react';
-import type { TranscriptSegment, DragState } from '@/types/transcript';
-import type { VocabularyExplanation } from '@/lib/ai/services';
+import { formatTime } from '@/lib/utils/format';
+import type { TranscriptSegment } from '@/types/transcript';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -19,7 +16,6 @@ type FillToken =
 
 export interface FillSegmentRowProps {
   segment: TranscriptSegment;
-  index: number;
   isActive: boolean;
   onSeek: (time: number) => void;
   hintLevel: HintLevel;
@@ -29,16 +25,6 @@ export interface FillSegmentRowProps {
   isChecked: boolean;
   onCheck: () => void;
   onRetry: () => void;
-  // Post-check word marking (shared with CC mode)
-  selectedPositionKeys?: Set<string>;
-  definitionKeyMap?: Map<string, VocabularyExplanation>;
-  /** Position-keyed map "segIdx-wordIdx" → definition (CC mode). */
-  definitionPositionMap?: Map<string, VocabularyExplanation>;
-  onDefinitionClick?: (cleanWord: string, x: number, y: number) => void;
-  dragState?: DragState | null;
-  onDragStart?: (segIdx: number, wordIdx: number) => void;
-  onDragEnter?: (segIdx: number, wordIdx: number) => void;
-  onDragEnd?: () => void;
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -72,7 +58,6 @@ function checkAnswer(input: string, original: string): boolean {
 
 export function FillSegmentRow({
   segment,
-  index,
   isActive,
   onSeek,
   hintLevel,
@@ -81,87 +66,10 @@ export function FillSegmentRow({
   isChecked,
   onCheck,
   onRetry,
-  selectedPositionKeys,
-  definitionKeyMap,
-  definitionPositionMap,
-  onDefinitionClick,
-  dragState,
-  onDragStart,
-  onDragEnter,
-  onDragEnd,
 }: FillSegmentRowProps) {
   const t = useTranslations('studyRoom');
   const rowRef = useRef<HTMLDivElement>(null);
-
-  // Definition popover for this row
-  const [popup, setPopup] = useState<{
-    visible: boolean;
-    x: number;
-    y: number;
-    wordData?: VocabularyExplanation;
-  }>({ visible: false, x: 0, y: 0 });
-
-  const handleDefinitionClick = (cleanWord: string, x: number, y: number) => {
-    if (onDefinitionClick) {
-      onDefinitionClick(cleanWord, x, y);
-    } else {
-      // Look up by text — works for both position-based and text-based modes
-      const wordData =
-        definitionKeyMap?.get(cleanWord.toLowerCase()) ??
-        (definitionPositionMap
-          ? Array.from(definitionPositionMap.values()).find(
-              (d) => d.original_text.toLowerCase() === cleanWord,
-            )
-          : undefined);
-      if (!wordData) return;
-      setPopup((prev) =>
-        prev.visible && prev.wordData === wordData
-          ? { ...prev, visible: false }
-          : { visible: true, x, y, wordData },
-      );
-    }
-  };
-
   const tokens = tokenizeForFill(segment.text);
-
-  // Build definition map for post-check spans (position-based preferred)
-  const defAtWordIdx = new Map<number, VocabularyExplanation>();
-
-  if (definitionPositionMap) {
-    // Position-specific: only show indicator at marked word indices
-    tokens.forEach((token) => {
-      if (token.type !== 'word') return;
-      const posKey = `${index}-${token.wordIdx}`;
-      const def = definitionPositionMap.get(posKey);
-      if (def) defAtWordIdx.set(token.wordIdx, def);
-    });
-  } else if (definitionKeyMap && definitionKeyMap.size > 0) {
-    const wordTokens = tokens
-      .filter((t): t is Extract<FillToken, { type: 'word' }> => t.type === 'word')
-      .map((t) => t.word);
-
-    // Pass 1: phrase matches
-    definitionKeyMap.forEach((def, phrase) => {
-      if (!phrase.includes(' ')) return;
-      const phraseWords = phrase.split(/\s+/);
-      for (let i = 0; i <= wordTokens.length - phraseWords.length; i++) {
-        if (defAtWordIdx.has(i)) continue;
-        const matches = phraseWords.every(
-          (pw, j) => stripPunctuation(wordTokens[i + j]).toLowerCase() === pw,
-        );
-        if (matches) defAtWordIdx.set(i, def);
-      }
-    });
-
-    // Pass 2: single-word matches
-    wordTokens.forEach((word, i) => {
-      if (defAtWordIdx.has(i)) return;
-      const clean = stripPunctuation(word).toLowerCase();
-      if (!clean) return;
-      const def = definitionKeyMap.get(clean);
-      if (def) defAtWordIdx.set(i, def);
-    });
-  }
 
   // Determine if any input has been filled (to activate the Check button)
   const hasAnyInput = Array.from(answers.values()).some((v) => v.trim() !== '');
@@ -231,9 +139,6 @@ export function FillSegmentRow({
             }
 
             const { word, suffix, wordIdx } = token;
-            const defForWord = defAtWordIdx.get(wordIdx);
-            const hasDef = defForWord != null;
-            const isPhraseDef = hasDef && defForWord.original_text.includes(' ');
 
             if (!isChecked) {
               // ── Input mode ────────────────────────────────────────────────
@@ -272,56 +177,15 @@ export function FillSegmentRow({
               // ── Checked / revealed mode ──────────────────────────────────
               const typed = answers.get(wordIdx) ?? '';
               const correct = checkAnswer(typed, word);
-              const posKey = `${index}-${wordIdx}`;
-              const isSelected = selectedPositionKeys?.has(posKey) ?? false;
-              const isInDrag =
-                dragState != null &&
-                dragState.segmentIndex === index &&
-                wordIdx >= Math.min(dragState.startIdx, dragState.currentIdx) &&
-                wordIdx <= Math.max(dragState.startIdx, dragState.currentIdx);
-              const highlighted = isSelected || isInDrag;
 
               return (
                 <span key={i} className="inline-flex flex-col items-center">
                   <span
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      if (!hasDef) onDragStart?.(index, wordIdx);
-                    }}
-                    onMouseEnter={() => onDragEnter?.(index, wordIdx)}
-                    onMouseUp={(e) => {
-                      e.stopPropagation();
-                      onDragEnd?.();
-                    }}
-                    onClick={(e) => {
-                      if (hasDef && defForWord) {
-                        e.stopPropagation();
-                        handleDefinitionClick(
-                          defForWord.original_text.toLowerCase(),
-                          e.clientX + 10,
-                          e.clientY + 10,
-                        );
-                      }
-                    }}
-                    className={`
-                      cursor-pointer rounded px-0.5 transition-colors select-none
-                      ${
-                        highlighted
-                          ? 'bg-indigo-200 dark:bg-indigo-500/40 text-indigo-900 dark:text-indigo-100'
-                          : correct
-                            ? hasDef
-                              ? 'text-indigo-600 dark:text-indigo-400'
-                              : 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-red-500 dark:text-red-400'
-                      }
-                      ${
-                        hasDef
-                          ? `border-b-2 border-indigo-400 dark:border-indigo-500 ${isPhraseDef ? 'border-dashed' : ''}`
-                          : correct
-                            ? ''
-                            : 'border-b-2 border-red-400'
-                      }
-                    `}
+                    className={`rounded px-0.5 ${
+                      correct
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'border-b-2 border-red-400 text-red-500 dark:text-red-400'
+                    }`}
                   >
                     {word}
                   </span>
@@ -366,15 +230,6 @@ export function FillSegmentRow({
           )}
         </div>
       </div>
-
-      {/* Per-row definition popover (fallback if no panel-level handler) */}
-      <DictionaryPopover
-        visible={popup.visible}
-        x={popup.x}
-        y={popup.y}
-        wordData={popup.wordData}
-        onClose={() => setPopup((prev) => ({ ...prev, visible: false }))}
-      />
     </div>
   );
 }

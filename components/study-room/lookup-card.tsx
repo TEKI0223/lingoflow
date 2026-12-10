@@ -12,7 +12,7 @@ import {
   type LookupKind,
   type WordLookup,
 } from '@/types/lookup';
-import type { LookupStatus } from '@/hooks/use-cinema-lookup';
+import type { LookupStatus } from '@/hooks/use-subtitle-lookup';
 
 interface LookupCardProps {
   /** Text currently selected (shown before a lookup has been made). */
@@ -43,7 +43,7 @@ const fieldClass =
 const buttonClass =
   'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50';
 
-/** Floating card above the cinema subtitles for selecting, viewing and editing lookups. */
+/** Card for the watch-mode subtitles for selecting, viewing and editing lookups. */
 export function LookupCard({
   selectionText,
   lookup,

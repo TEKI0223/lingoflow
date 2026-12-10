@@ -33,8 +33,6 @@ export interface ResegmentResponse {
   segments: TranscriptSegment[];
   previousQuality: string | null;
   previousCount: number;
-  selectionsMoved: number;
-  selectionsDropped: number;
   lookupsMoved: number;
 }
 

@@ -1,19 +1,11 @@
 'use client';
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import Highlight from '@tiptap/extension-highlight';
 import Placeholder from '@tiptap/extension-placeholder';
 import Paragraph from '@tiptap/extension-paragraph';
 import { Markdown } from 'tiptap-markdown';
-import { DictionaryPopover } from './dictionary-popover';
-import type { TranscriptSegment } from '@/types/transcript';
-
-export interface HighlightedWord {
-  id: string; // Keeping interface compatibility, but we just use index now
-  text: string;
-}
 
 // ── Custom extensions ─────────────────────────────────────────────
 const TimestampedParagraph = Paragraph.extend({
@@ -28,23 +20,13 @@ const TimestampedParagraph = Paragraph.extend({
   },
 });
 
-// ── Imperative handle ──────────────────────────────────────────────────────
-export interface EchoEditorHandle {
-  getHtml: () => string;
-  isEmpty: () => boolean;
-  getHighlightedWords: () => HighlightedWord[];
-  getTranscriptSegments: () => TranscriptSegment[];
-  updateHighlightedWord: (id: string, newText: string) => void;
-}
 // ── Props ──────────────────────────────────────────────────────────────────
 export interface EchoEditorProps {
   onCommit: () => void;
   currentTime: number;
   /** localStorage key suffix for draft persistence. Omit to disable autosave. */
   draftKey?: string;
-  initialContent?: string | null;
   className?: string;
-  definitions?: Record<string, import('@/lib/ai/services').VocabularyExplanation>;
 }
 // ── localStorage helpers ───────────────────────────────────────────────────
 const DRAFT_PREFIX = 'echo-draft-';
@@ -77,24 +59,9 @@ function debounce<T extends (...args: Parameters<T>) => void>(fn: T, ms: number)
   };
 }
 // ── Component ──────────────────────────────────────────────────────────────
-export const EchoEditor = forwardRef<EchoEditorHandle, EchoEditorProps>(function EchoEditor(
-  { onCommit, currentTime, draftKey, initialContent, className, definitions = {} },
-  ref,
-) {
+/** Free-typing dictation box: new paragraphs get the video time; drafts stay in localStorage. */
+export function EchoEditor({ onCommit, currentTime, draftKey, className }: EchoEditorProps) {
   const t = useTranslations('scribe');
-
-  // Popover state
-  const [popup, setPopup] = useState<{
-    visible: boolean;
-    x: number;
-    y: number;
-    wordData?: import('@/lib/ai/services').VocabularyExplanation;
-  }>({
-    visible: false,
-    x: 0,
-    y: 0,
-    wordData: undefined,
-  });
 
   const onCommitRef = useRef(onCommit);
   const currentTimeRef = useRef(currentTime);
@@ -117,14 +84,11 @@ export const EchoEditor = forwardRef<EchoEditorHandle, EchoEditorProps>(function
     extensions: [
       StarterKit.configure({ paragraph: false }),
       TimestampedParagraph,
-      Highlight.configure({ multicolor: true }),
       Placeholder.configure({ placeholder: t('editorPlaceholder') }),
       Markdown.configure({ transformPastedText: true }),
     ],
     // Restore draft content on mount (only if draftKey is provided)
-    content: draftKey
-      ? (loadDraft(draftKey) ?? initialContent ?? undefined)
-      : (initialContent ?? undefined),
+    content: draftKey ? (loadDraft(draftKey) ?? undefined) : undefined,
     editorProps: {
       attributes: {
         class:
@@ -157,108 +121,6 @@ export const EchoEditor = forwardRef<EchoEditorHandle, EchoEditorProps>(function
     },
   });
 
-  // Expose methods to parent
-  useImperativeHandle(ref, () => ({
-    getHtml: () => editor?.getHTML() ?? '',
-    isEmpty: () => editor?.isEmpty ?? true,
-    getHighlightedWords: () => {
-      if (!editor) return [];
-      const words: { text: string }[] = [];
-      const doc = editor.state.doc;
-      const boldType = editor.schema.marks.bold;
-
-      doc.descendants((node) => {
-        if (node.isText && node.marks) {
-          const isBold = node.marks.some((m) => m.type === boldType);
-          if (isBold) {
-            words.push({ text: node.text ?? '' });
-          }
-        }
-      });
-
-      // Merge adjacent bold text nodes
-      // (e.g. if formatting split the word into two bold nodes)
-      const merged: { text: string }[] = [];
-      let currentWord = '';
-      let inBold = false;
-
-      doc.descendants((node) => {
-        if (node.isText) {
-          const isBold = node.marks?.some((m) => m.type === boldType);
-          if (isBold) {
-            currentWord += node.text;
-            inBold = true;
-          } else {
-            if (inBold && currentWord.trim()) {
-              merged.push({ text: currentWord.trim() });
-            }
-            currentWord = '';
-            inBold = false;
-          }
-        } else if (node.isBlock) {
-          // Breaks split words clearly
-          if (inBold && currentWord.trim()) {
-            merged.push({ text: currentWord.trim() });
-          }
-          currentWord = '';
-          inBold = false;
-        }
-      });
-
-      // Push concluding word
-      if (inBold && currentWord.trim()) {
-        merged.push({ text: currentWord.trim() });
-      }
-
-      // Return deduped list by converting to Set and mapping back
-      const uniqueWords = Array.from(new Set(merged.map((m) => m.text)));
-      return uniqueWords.map((w, index) => ({
-        id: `word-${index}`,
-        text: w,
-      }));
-    },
-    getTranscriptSegments: () => {
-      if (!editor) return [];
-
-      const paragraphs: { text: string; start_time: number }[] = [];
-
-      editor.state.doc.descendants((node) => {
-        if (node.type.name !== 'paragraph') return true;
-
-        const text = node.textContent.trim();
-        if (!text) return true;
-
-        const rawTimestamp = node.attrs.timestamp;
-        const parsedTimestamp = Number(rawTimestamp);
-        paragraphs.push({
-          text,
-          start_time: Number.isFinite(parsedTimestamp) ? parsedTimestamp : 0,
-        });
-
-        return true;
-      });
-
-      return paragraphs.map((paragraph, index) => {
-        const nextStart = paragraphs[index + 1]?.start_time;
-        const fallbackEnd = Math.max(paragraph.start_time + 4, currentTimeRef.current || 0);
-        const end_time =
-          typeof nextStart === 'number' && nextStart > paragraph.start_time
-            ? nextStart
-            : fallbackEnd;
-
-        return {
-          start_time: paragraph.start_time,
-          end_time,
-          text: paragraph.text,
-        };
-      });
-    },
-    updateHighlightedWord: () => {
-      // Feature deprecated as per user request to drop two-way sync
-      console.warn('Editing original text natively via modal is disabled.');
-    },
-  }));
-
   return (
     <div
       className={`rounded-xl border border-border bg-background shadow-inner overflow-hidden flex flex-col ${className ?? ''}`}
@@ -269,44 +131,9 @@ export const EchoEditor = forwardRef<EchoEditorHandle, EchoEditorProps>(function
         <span>{t('editorHint')}</span>
       </div>
       {/* Editor */}
-      <div
-        className="flex-1 overflow-y-auto custom-scrollbar relative"
-        onClick={(e) => {
-          const target = e.target as HTMLElement;
-          if (target.tagName === 'STRONG') {
-            const word = target.textContent?.trim() || '';
-            const wordData = definitions[word];
-            if (wordData) {
-              // Toggle: clicking the same word again closes the popover
-              if (popup.visible && popup.wordData === wordData) {
-                setPopup((prev) => ({ ...prev, visible: false }));
-              } else {
-                const offset = 10;
-                setPopup({
-                  visible: true,
-                  x: e.clientX + offset,
-                  y: e.clientY + offset,
-                  wordData,
-                });
-              }
-            }
-          } else {
-            setPopup((prev) => ({ ...prev, visible: false }));
-          }
-        }}
-      >
+      <div className="flex-1 overflow-y-auto custom-scrollbar relative">
         <EditorContent editor={editor} />
       </div>
-
-      {/* AI Hover Popover */}
-      <DictionaryPopover
-        visible={popup.visible}
-        x={popup.x}
-        y={popup.y}
-        wordData={popup.wordData}
-        onClose={() => setPopup((prev) => ({ ...prev, visible: false }))}
-      />
     </div>
   );
-});
-EchoEditor.displayName = 'EchoEditor';
+}

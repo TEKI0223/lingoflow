@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { useRouter } from '@/i18n/navigation';
 import { fetchAllLookups } from '@/lib/api/lookups';
+import { buildVideoModeHref } from '@/lib/study-room/study-mode-routing';
 import { buildEntries, normalizeText, type DictionaryEntry } from '@/lib/dictionary/entries';
 import { onLookupsChange } from '@/lib/dictionary/events';
 import type { DictionaryLookup } from '@/types/lookup';
@@ -44,9 +45,9 @@ interface DictionaryContextValue {
   selectEntry: (key: string | null) => void;
   /** Opens the window on the entry for a canonical form. */
   openEntry: (canonicalForm: string) => void;
-  /** Plays a lookup's place: seeks the open player, or opens that video in cinema mode. */
+  /** Plays a lookup's place: seeks the open player, or opens that video in watch mode. */
   jumpTo: (lookup: DictionaryLookup) => void;
-  /** Lets the cinema player handle jumps within its own video. Returns the unregister function. */
+  /** Lets the watch-mode player handle jumps within its own video. Returns the unregister function. */
   registerPlayer: (handle: PlayerHandle) => () => void;
 }
 
@@ -183,9 +184,7 @@ export function DictionaryProvider({ children }: { children: React.ReactNode }) 
         player.seek(lookup.startTime);
         return;
       }
-      router.push(
-        `/video/${encodeURIComponent(lookup.videoExtId)}/cinema?t=${Math.floor(lookup.startTime)}`,
-      );
+      router.push(buildVideoModeHref(lookup.videoExtId, 'watch', lookup.startTime));
     },
     [router],
   );
@@ -201,7 +200,7 @@ export function DictionaryProvider({ children }: { children: React.ReactNode }) 
   }, []);
 
   // D toggles the window from anywhere, except while typing; Esc tucks it away
-  // unless something else (e.g. the cinema lookup card) already used the key.
+  // unless something else (e.g. the lookup card) already used the key.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {

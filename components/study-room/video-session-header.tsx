@@ -2,25 +2,30 @@
 
 import type { HTMLAttributes, ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { Captions, ChevronLeft, Clapperboard, Headphones, PenLine } from 'lucide-react';
+import { Clapperboard, ChevronLeft, Headphones, PenLine } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
-import { buildVideoModeHref, type VideoEntryMode } from '@/lib/study-room/study-mode-routing';
+import {
+  buildVideoModeHref,
+  VIDEO_ENTRY_MODES,
+  type StudyMode,
+  type VideoEntryMode,
+} from '@/lib/study-room/study-mode-routing';
 import { cn } from '@/lib/utils';
 
 interface VideoSessionHeaderProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
   videoId: string;
   title?: string | null;
   activeMode: VideoEntryMode;
-  onStudyModeChange?: (mode: Exclude<VideoEntryMode, 'cinema'>) => void;
+  /** In the study room, switching between its own modes happens without a page load. */
+  onStudyModeChange?: (mode: StudyMode) => void;
   actions?: ReactNode;
   trailing?: ReactNode;
 }
 
-const modeIcons = {
-  cc: Captions,
+const MODE_ICONS = {
+  watch: Clapperboard,
   scribe: Headphones,
   fill: PenLine,
-  cinema: Clapperboard,
 };
 
 export function VideoSessionHeader({
@@ -35,43 +40,40 @@ export function VideoSessionHeader({
 }: VideoSessionHeaderProps) {
   const t = useTranslations('studyRoom');
   const labels = {
-    cc: t('ccMode'),
+    watch: t('watchMode'),
     scribe: t('echoScribeMode'),
     fill: t('fillMode'),
-    cinema: t('cinemaMode'),
   };
 
-  const renderStudyMode = (mode: Exclude<VideoEntryMode, 'cinema'>) => {
-    const Icon = modeIcons[mode];
-    const isActive = activeMode === mode;
+  const renderMode = (mode: VideoEntryMode) => {
+    const Icon = MODE_ICONS[mode];
     const content = (
       <>
         <Icon className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">{labels[mode]}</span>
       </>
     );
-    const className = cn(
+    const itemClass = cn(
       'flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-all',
-      isActive
+      activeMode === mode
         ? 'bg-primary text-primary-foreground shadow-sm'
         : 'text-muted-foreground hover:bg-background hover:text-foreground',
     );
 
-    if (onStudyModeChange) {
+    if (mode !== 'watch' && onStudyModeChange) {
       return (
         <button
           key={mode}
           type="button"
           onClick={() => onStudyModeChange(mode)}
-          className={className}
+          className={itemClass}
         >
           {content}
         </button>
       );
     }
-
     return (
-      <Link key={mode} href={buildVideoModeHref(videoId, mode)} className={className}>
+      <Link key={mode} href={buildVideoModeHref(videoId, mode)} className={itemClass}>
         {content}
       </Link>
     );
@@ -98,7 +100,7 @@ export function VideoSessionHeader({
       </span>
 
       <span
-        className="min-w-0 max-w-[160px] truncate text-xs font-mono text-muted-foreground sm:max-w-[240px] lg:max-w-md"
+        className="min-w-0 max-w-[160px] truncate font-mono text-xs text-muted-foreground sm:max-w-[240px] lg:max-w-md"
         title={title || videoId}
       >
         {title || videoId}
@@ -106,22 +108,10 @@ export function VideoSessionHeader({
 
       <div className="flex-1" />
 
-      <nav className="flex shrink-0 items-center gap-1.5 text-xs" aria-label={t('modeNavLabel')}>
+      <nav className="flex shrink-0 items-center text-xs" aria-label={t('modeNavLabel')}>
         <div className="flex items-center rounded-full border border-border bg-muted/35 p-0.5">
-          {(['cc', 'scribe', 'fill'] as const).map(renderStudyMode)}
+          {VIDEO_ENTRY_MODES.map(renderMode)}
         </div>
-        <Link
-          href={buildVideoModeHref(videoId, 'cinema')}
-          className={cn(
-            'flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-all',
-            activeMode === 'cinema'
-              ? 'border-primary bg-primary text-primary-foreground shadow-sm'
-              : 'border-border bg-background/80 text-muted-foreground hover:border-primary/50 hover:text-foreground',
-          )}
-        >
-          <Clapperboard className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">{labels.cinema}</span>
-        </Link>
       </nav>
 
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}

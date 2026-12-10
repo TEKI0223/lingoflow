@@ -49,7 +49,7 @@ export function DictionaryBrowser({ width, searchRef }: DictionaryBrowserProps) 
     [dict.entries, dict.selectedKey],
   );
 
-  // Bring the selected entry into view (e.g. when opened from the cinema hint).
+  // Bring the selected entry into view (e.g. when opened from the lookup hint).
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!dict.selectedKey) return;

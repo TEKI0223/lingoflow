@@ -4,14 +4,8 @@ import { notFound, redirect } from 'next/navigation';
 import { runTranscriptionPipeline } from '@/lib/pipeline/transcription-pipeline';
 import { fetchVideoMeta, type VideoMeta } from '@/lib/utils/video-meta';
 import { parseJson, queryOne } from '@/lib/db/client';
-import { getUserDictationByVideoId } from '@/lib/db/dictations';
-import {
-  getSavedCcSelectionsForTranscript,
-  getSavedVocabularyForTranscript,
-} from '@/lib/db/vocabulary';
-import type { VocabularyExplanation } from '@/lib/ai/services';
 import type { TranscriptSource } from '@/lib/pipeline/transcription-pipeline';
-import type { CcSelection, TranscriptSegment } from '@/types/transcript';
+import type { TranscriptSegment } from '@/types/transcript';
 import type { VideoSourceType } from '@/types/video';
 
 const YT_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
@@ -37,17 +31,11 @@ interface StudyVideoData {
   videoUrl: string;
   segments: TranscriptSegment[];
   transcriptSource: TranscriptSource;
-  definitions: Record<string, VocabularyExplanation>;
-  ccSelections: CcSelection[];
-  dictationHtml: string | null;
 }
 
 async function getVideoFromDB(videoExtId: string): Promise<{
   video: DBVideo | null;
   transcript: DBTranscript | null;
-  definitions: Record<string, VocabularyExplanation>;
-  ccSelections: CcSelection[];
-  dictationHtml: string | null;
 }> {
   try {
     const video = await queryOne<DBVideo>(
@@ -57,13 +45,7 @@ async function getVideoFromDB(videoExtId: string): Promise<{
     );
 
     if (!video) {
-      return {
-        video: null,
-        transcript: null,
-        definitions: {},
-        ccSelections: [],
-        dictationHtml: null,
-      };
+      return { video: null, transcript: null };
     }
 
     const transcript = await queryOne<{ id: string; segments: string; quality: string }>(
@@ -72,15 +54,8 @@ async function getVideoFromDB(videoExtId: string): Promise<{
       [video.id],
     );
 
-    const definitions = transcript ? await getSavedVocabularyForTranscript(transcript.id) : {};
-    const ccSelections = transcript ? await getSavedCcSelectionsForTranscript(transcript.id) : [];
-    const dictation = await getUserDictationByVideoId(video.id, 'en');
-
     return {
       video,
-      definitions,
-      ccSelections,
-      dictationHtml: dictation?.content_html ?? null,
       transcript: transcript
         ? {
             id: transcript.id,
@@ -91,13 +66,7 @@ async function getVideoFromDB(videoExtId: string): Promise<{
     };
   } catch (err) {
     console.error('[Study data] Failed to load video from DB:', err);
-    return {
-      video: null,
-      transcript: null,
-      definitions: {},
-      ccSelections: [],
-      dictationHtml: null,
-    };
+    return { video: null, transcript: null };
   }
 }
 
@@ -111,21 +80,12 @@ export async function loadStudyVideoData(id: string, locale: string): Promise<St
 
   if (!inferredSource) notFound();
 
-  const {
-    video: dbVideo,
-    transcript: dbTranscript,
-    definitions,
-    ccSelections,
-    dictationHtml,
-  } = await getVideoFromDB(id);
+  const { video: dbVideo, transcript: dbTranscript } = await getVideoFromDB(id);
 
   const sourceType = dbVideo?.source_type ?? inferredSource;
 
   if (dbVideo) {
     return {
-      definitions,
-      ccSelections,
-      dictationHtml,
       videoMeta: {
         title: dbVideo.title ?? '',
         channelName: dbVideo.channel_name ?? '',
@@ -152,8 +112,5 @@ export async function loadStudyVideoData(id: string, locale: string): Promise<St
     videoUrl: `https://www.youtube.com/watch?v=${id}`,
     segments: result.segments,
     transcriptSource: result.source,
-    definitions,
-    ccSelections,
-    dictationHtml,
   };
 }

@@ -19,8 +19,6 @@ beforeEach(async () => {
       `INSERT INTO user_lookups (id, user_id, video_id, transcript_id, vocabulary_id, selected_text, tokens,
          start_time, end_time, sentence, canonical_form, explanation)
        VALUES ('l1', 'u1', 'v1', 't1', 'voc1', 'set', '[]', 1, 2, 's', 'set the scene', '…')`,
-      `INSERT INTO user_annotations (id, user_id, transcript_id, vocabulary_id, selected_text, annotation_type)
-       VALUES ('a1', 'u1', 't1', 'voc1', 'set', 'note')`,
     ],
     'write',
   );
@@ -41,11 +39,10 @@ describe('schema migrations', () => {
     assert.equal(await count('schema_migrations'), MIGRATIONS.length);
   });
 
-  test('deleting a video removes its transcripts, lookups and annotations', async () => {
+  test('deleting a video removes its transcripts and lookups', async () => {
     await db.execute(`DELETE FROM videos WHERE id = 'v1'`);
     assert.equal(await count('transcripts'), 0);
     assert.equal(await count('user_lookups'), 0);
-    assert.equal(await count('user_annotations'), 0);
     assert.equal(await count('user_vocabulary'), 1); // the user's word list stays
   });
 
@@ -88,5 +85,50 @@ describe('schema migrations', () => {
       ),
       /FOREIGN KEY/,
     );
+  });
+
+  test('migration 2 keeps only vocabulary that lookups use', async () => {
+    const old = createClient({ url: ':memory:' });
+    await old.execute('PRAGMA foreign_keys = ON');
+    // Bring a database up to version 1, as it was before the watch-mode merge.
+    await old.execute(
+      `CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT)`,
+    );
+    for (const m of MIGRATIONS.filter((m) => m.version === 1)) {
+      await old.batch(
+        [
+          ...m.statements,
+          {
+            sql: 'INSERT INTO schema_migrations (version, name) VALUES (?, ?)',
+            args: [m.version, m.name],
+          },
+        ],
+        'write',
+      );
+    }
+    await old.batch(
+      [
+        `INSERT INTO users (id, name) VALUES ('u1', 'A')`,
+        `INSERT INTO videos (id, url, source_type, video_ext_id) VALUES ('v1', 'u', 'youtube', 'x')`,
+        `INSERT INTO transcripts (id, video_id) VALUES ('t1', 'v1')`,
+        `INSERT INTO user_vocabulary (id, user_id, canonical_form, explanation) VALUES ('kept', 'u1', 'a', '…')`,
+        `INSERT INTO user_vocabulary (id, user_id, canonical_form, explanation) VALUES ('cc', 'u1', 'b', '…')`,
+        `INSERT INTO user_lookups (id, user_id, video_id, vocabulary_id, selected_text, tokens, start_time, end_time, sentence, canonical_form, explanation)
+         VALUES ('l1', 'u1', 'v1', 'kept', 'a', '[]', 0, 1, 's', 'a', '…')`,
+        `INSERT INTO user_annotations (id, user_id, transcript_id, vocabulary_id, selected_text, annotation_type)
+         VALUES ('a1', 'u1', 't1', 'cc', 'b', 'note')`,
+      ],
+      'write',
+    );
+
+    await migrate(old);
+
+    const ids = (await old.execute('SELECT id FROM user_vocabulary')).rows.map((r) => r.id);
+    assert.deepEqual(ids, ['kept']);
+    const tables = (
+      await old.execute(`SELECT name FROM sqlite_master WHERE type = 'table'`)
+    ).rows.map((r) => r.name);
+    assert.ok(!tables.includes('user_annotations'));
+    assert.ok(!tables.includes('user_dictations'));
   });
 });

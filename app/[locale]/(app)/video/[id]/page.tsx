@@ -1,40 +1,51 @@
 import { StudyRoom } from '@/components/study-room/study-room';
+import { WatchRoom } from '@/components/study-room/watch-room';
+import { listLookupsForVideo } from '@/lib/db/lookups';
 import { loadStudyVideoData } from '@/lib/study-room/study-video-data';
 import { parseStudyMode } from '@/lib/study-room/study-mode-routing';
 
-// ── Page ───────────────────────────────────────────────────────────────────
+/** `/video/{id}` is watch mode; `?mode=scribe|fill` opens the study room. */
 export default async function VideoPage({
   params,
   searchParams,
 }: {
   params: Promise<{ locale: string; id: string }>;
-  searchParams: Promise<{ mode?: string }>;
+  searchParams: Promise<{ mode?: string; t?: string }>;
 }) {
   const { locale, id } = await params;
-  const { mode } = await searchParams;
+  const { mode, t } = await searchParams;
+  const studyMode = parseStudyMode(mode);
 
-  const defaultMode = parseStudyMode(mode);
-  const {
-    videoMeta,
-    videoUrl,
-    segments,
-    transcriptSource,
-    definitions,
-    ccSelections,
-    dictationHtml,
-  } = await loadStudyVideoData(id, locale);
+  if (studyMode) {
+    const { videoMeta, videoUrl, segments } = await loadStudyVideoData(id, locale);
+    return (
+      <StudyRoom
+        videoId={id}
+        videoMeta={videoMeta}
+        videoUrl={videoUrl}
+        segments={segments}
+        defaultMode={studyMode}
+      />
+    );
+  }
+
+  const startTime =
+    t !== undefined && Number.isFinite(Number(t)) ? Math.max(0, Number(t)) : undefined;
+  const [{ videoMeta, videoUrl, segments, transcriptSource }, lookups] = await Promise.all([
+    loadStudyVideoData(id, locale),
+    listLookupsForVideo(id),
+  ]);
 
   return (
-    <StudyRoom
+    <WatchRoom
+      key={id}
       videoId={id}
-      videoMeta={videoMeta}
+      title={videoMeta.title}
       videoUrl={videoUrl}
       segments={segments}
       transcriptSource={transcriptSource}
-      defaultMode={defaultMode}
-      initialDefinitions={definitions}
-      initialCcSelections={ccSelections}
-      initialDictationHtml={dictationHtml}
+      initialLookups={lookups}
+      startTime={startTime}
     />
   );
 }

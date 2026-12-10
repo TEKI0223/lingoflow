@@ -2,21 +2,16 @@
 
 import { Link } from '@/i18n/navigation';
 import { useState } from 'react';
-import {
-  Captions,
-  Clock,
-  Clapperboard,
-  Film,
-  Headphones,
-  PenLine,
-  Play,
-  Trash2,
-} from 'lucide-react';
+import { Clock, Clapperboard, Film, Headphones, PenLine, Play, Trash2 } from 'lucide-react';
 import { formatTime } from '@/lib/utils/format';
 import { formatDistanceToNow } from 'date-fns';
 import { zhCN, ja, enUS, type Locale } from 'date-fns/locale';
 import { useLocale, useTranslations } from 'next-intl';
-import { buildVideoModeHref, type VideoEntryMode } from '@/lib/study-room/study-mode-routing';
+import {
+  buildVideoModeHref,
+  VIDEO_ENTRY_MODES,
+  type VideoEntryMode,
+} from '@/lib/study-room/study-mode-routing';
 
 export interface VideoCardData {
   id: string;
@@ -51,15 +46,14 @@ const SOURCE_BADGE_STYLES: Record<string, string> = {
  * Displays thumbnail, title, duration badge, and compact metadata.
  */
 const ENTRY_MODE_ICONS = {
-  cc: Captions,
+  watch: Clapperboard,
   scribe: Headphones,
   fill: PenLine,
-  cinema: Clapperboard,
 };
 
 export function VideoCard({
   video,
-  entryMode = 'cc',
+  entryMode = 'watch',
   onDelete,
   isDeleting = false,
 }: VideoCardProps) {
@@ -158,7 +152,7 @@ export function VideoCard({
       </Link>
       <div className="flex items-center justify-between gap-2 border-t border-border/60 px-3 py-2">
         <div className="flex items-center rounded-full border border-border bg-muted/30 p-0.5">
-          {(['cc', 'scribe', 'fill'] as const).map((mode) => {
+          {VIDEO_ENTRY_MODES.map((mode) => {
             const Icon = ENTRY_MODE_ICONS[mode];
             return (
               <Link
@@ -173,15 +167,6 @@ export function VideoCard({
             );
           })}
         </div>
-        <Link
-          href={buildVideoModeHref(video.video_ext_id, 'cinema')}
-          title={t('entryMode.cinema')}
-          aria-label={t('entryMode.cinema')}
-          className="flex h-7 items-center gap-1.5 rounded-full border border-border bg-background px-2 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
-        >
-          <Clapperboard className="h-3.5 w-3.5" />
-          <span>{t('entryMode.cinemaShort')}</span>
-        </Link>
       </div>
     </article>
   );
