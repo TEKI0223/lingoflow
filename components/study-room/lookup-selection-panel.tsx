@@ -1,10 +1,13 @@
 'use client';
 
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Captions, Loader2, Search } from 'lucide-react';
+import { Captions, Loader2, Rows3, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MODEL_OPTIONS } from '@/lib/ai/models';
 import type { LookupStatus } from '@/hooks/use-subtitle-lookup';
+import { SubtitleWordInput } from './subtitle-word-replace';
+import type { WordEdit } from '@/hooks/use-word-edit';
 
 interface LookupSelectionPanelProps {
   status: LookupStatus;
@@ -13,7 +16,10 @@ interface LookupSelectionPanelProps {
   onModelChange: (id: string) => void;
   onQuery: () => void;
   onClose: () => void;
+  /** Opens the whole-line editor. */
   onEditSubtitle: () => void;
+  /** Set when the selection is one run of words on one line: edit them in place. */
+  wordEdit: WordEdit | null;
 }
 
 const buttonClass =
@@ -28,8 +34,11 @@ export function LookupSelectionPanel({
   onQuery,
   onClose,
   onEditSubtitle,
+  wordEdit,
 }: LookupSelectionPanelProps) {
   const t = useTranslations('lookup');
+  // While the words input has focus, Enter saves the words, so "Look up" is greyed out.
+  const [typing, setTyping] = useState(false);
   return (
     <div className="mt-2 space-y-2">
       {status === 'loading' ? (
@@ -44,12 +53,24 @@ export function LookupSelectionPanel({
               {t('failed')}: {error}
             </p>
           )}
-          <p className="text-xs text-white/50">{t('selectionHint')}</p>
+          {wordEdit && (
+            <SubtitleWordInput
+              key={wordEdit.initial}
+              wordEdit={wordEdit}
+              onFocusChange={setTyping}
+            />
+          )}
+          {!typing && <p className="text-xs text-white/50">{t('selectionHint')}</p>}
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={onQuery}
-              className={cn(buttonClass, 'bg-indigo-500 text-white hover:bg-indigo-400')}
+              className={cn(
+                buttonClass,
+                typing
+                  ? 'bg-white/10 text-white/50 hover:bg-white/15'
+                  : 'bg-indigo-500 text-white hover:bg-indigo-400',
+              )}
             >
               <Search className="h-3.5 w-3.5" />
               {status === 'error' ? t('retry') : t('query')}
@@ -67,10 +88,10 @@ export function LookupSelectionPanel({
               title={t('editSubtitleHint')}
               className={cn(buttonClass, 'text-white/70 hover:bg-white/10')}
             >
-              <Captions className="h-3.5 w-3.5" />
-              {t('editSubtitle')}
+              {wordEdit ? <Rows3 className="h-3.5 w-3.5" /> : <Captions className="h-3.5 w-3.5" />}
+              {wordEdit ? t('editWholeLine') : t('editSubtitle')}
             </button>
-            <span className="text-[11px] text-white/40">{t('keysHint')}</span>
+            {!typing && <span className="text-[11px] text-white/40">{t('keysHint')}</span>}
             <select
               value={modelId}
               onChange={(e) => onModelChange(e.target.value)}

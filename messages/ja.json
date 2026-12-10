@@ -131,7 +131,8 @@
     "originalText": "元の字幕：{text}",
     "editedLine": "修正済みの字幕。元の字幕：{text}",
     "lineEditConflict": "この行はたった今変更されました。ページを再読み込みしてからもう一度お試しください。",
-    "lineEditFailed": "字幕を保存できませんでした：{error}"
+    "lineEditFailed": "字幕を保存できませんでした：{error}",
+    "addedWords": "追加した語（元の字幕にはない）"
   },
   "lookup": {
     "query": "調べる",
@@ -176,7 +177,12 @@
     "editSubtitleHint": "この行の字幕の文字を修正します",
     "replaceHint": "選んだ語をこう直す（字幕そのものを修正）· Enter で保存 · Esc でキャンセル",
     "replaceEmpty": "空欄にするとこの語を削除",
-    "editWholeLine": "行全体を修正"
+    "editWholeLine": "行全体を修正",
+    "subtitleOriginal": "元の字幕：{text}",
+    "subtitleAdded": "この語は追加したもの",
+    "restoreWords": "元に戻す",
+    "saveWords": "字幕を修正（Enter）",
+    "wordInputHint": "Enter で字幕を修正 · Esc でやめる"
   },
   "dictionary": {
     "title": "ポケット辞書",

@@ -5,7 +5,8 @@ import { useTranslations } from 'next-intl';
 import { Captions, Loader2, Pencil, Search, TextSelect, Trash2, Undo2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatTime } from '@/lib/utils/format';
-import { SubtitleWordReplace } from './subtitle-word-replace';
+import { SubtitleChangeNote, SubtitleWordReplace } from './subtitle-word-replace';
+import type { WordEdit } from '@/hooks/use-word-edit';
 import { LookupSelectionPanel } from './lookup-selection-panel';
 import {
   LOOKUP_KINDS,
@@ -40,7 +41,7 @@ interface LookupCardProps {
   /** Opens the editor for the subtitle line the lookup is on. */
   onEditSubtitle: () => void;
   /** Set when the selection is one run of words on one line: replace just those words. */
-  wordEdit: { initial: string; onSave: (replacement: string) => Promise<void> } | null;
+  wordEdit: WordEdit | null;
 }
 
 const fieldClass =
@@ -206,12 +207,8 @@ export function LookupCard({
       {replacing && wordEdit && (
         <SubtitleWordReplace
           key={wordEdit.initial}
-          initial={wordEdit.initial}
-          onSave={async (replacement) => {
-            await wordEdit.onSave(replacement);
-            setReplacingKey(null);
-          }}
-          onCancel={() => setReplacingKey(null)}
+          wordEdit={wordEdit}
+          onClose={() => setReplacingKey(null)}
           onEditLine={onEditSubtitle}
         />
       )}
@@ -225,7 +222,8 @@ export function LookupCard({
           onModelChange={onModelChange}
           onQuery={onQuery}
           onClose={onClose}
-          onEditSubtitle={editSubtitle}
+          onEditSubtitle={onEditSubtitle}
+          wordEdit={wordEdit}
         />
       )}
 
@@ -296,6 +294,7 @@ export function LookupCard({
               </button>
             </div>
           )}
+          {wordEdit && <SubtitleChangeNote wordEdit={wordEdit} />}
           <p className="whitespace-pre-wrap leading-relaxed text-white/95">{lookup.explanation}</p>
           {lookup.usageNote && (
             <p className="whitespace-pre-wrap text-xs leading-relaxed text-white/70">

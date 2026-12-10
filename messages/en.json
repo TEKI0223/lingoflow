@@ -131,7 +131,8 @@
     "originalText": "Original: {text}",
     "editedLine": "Edited subtitle. Original: {text}",
     "lineEditConflict": "This line was just changed. Reload the page and try again.",
-    "lineEditFailed": "Subtitle not saved: {error}"
+    "lineEditFailed": "Subtitle not saved: {error}",
+    "addedWords": "Added (not in the original subtitle)"
   },
   "lookup": {
     "query": "Look up",
@@ -176,7 +177,12 @@
     "editSubtitleHint": "Change the text of this subtitle line",
     "replaceHint": "Change the selected words to (edits the subtitle) · Enter to save · Esc to cancel",
     "replaceEmpty": "Leave empty to delete these words",
-    "editWholeLine": "Edit whole line"
+    "editWholeLine": "Edit whole line",
+    "subtitleOriginal": "Subtitle had: {text}",
+    "subtitleAdded": "These words were added",
+    "restoreWords": "Restore",
+    "saveWords": "Change subtitle (Enter)",
+    "wordInputHint": "Enter changes the subtitle · Esc leaves it"
   },
   "dictionary": {
     "title": "Pocket dictionary",

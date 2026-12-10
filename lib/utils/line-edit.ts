@@ -8,6 +8,17 @@ export function cleanLineText(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
+/** Longest-common-subsequence lengths of every pair of suffixes of `a` and `b`. */
+function lcsTable(a: string[], b: string[]): number[][] {
+  const lcs = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+    }
+  }
+  return lcs;
+}
+
 /**
  * Maps each word of a subtitle line before an edit to a word after it, or to null when the word
  * was removed. Unchanged words (compared without case or punctuation) keep their match; words in
@@ -17,14 +28,7 @@ export function cleanLineText(text: string): string {
 export function alignLineWords(oldText: string, newText: string): (number | null)[] {
   const a = getWordTokens(oldText).map(normalizeToken);
   const b = getWordTokens(newText).map(normalizeToken);
-
-  // Longest common subsequence table, filled from the end.
-  const lcs = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
-  for (let i = a.length - 1; i >= 0; i--) {
-    for (let j = b.length - 1; j >= 0; j--) {
-      lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
-    }
-  }
+  const lcs = lcsTable(a, b);
 
   const map: (number | null)[] = new Array(a.length).fill(null);
   // Old and new ranges since the last unchanged word.
@@ -124,4 +128,83 @@ export function replaceLineWords(
     [...words.slice(0, from), inserted, ...words.slice(to + 1)].filter(Boolean).join(' '),
   );
   return { text: next, wordCount: getWordTokens(inserted).length };
+}
+
+/** Words `from`..`to` of an edited line that differ from the line's original text. */
+export interface LineWordChange {
+  from: number;
+  to: number;
+  /** What the original line had in their place ('' when the words were added). */
+  original: string;
+}
+
+/**
+ * The stretches of an edited line that differ from its original (exact words, so case and
+ * punctuation changes count). Words that were only deleted are attached to the word before them
+ * (or after, at the start), so every change covers at least one word of the current line.
+ */
+export function diffLineWords(originalText: string, currentText: string): LineWordChange[] {
+  const a = getWordTokens(originalText);
+  const b = getWordTokens(currentText);
+  const lcs = lcsTable(a, b);
+
+  const hunks: { a0: number; a1: number; b0: number; b1: number }[] = [];
+  let i = 0;
+  let j = 0;
+  let gapA = 0;
+  let gapB = 0;
+  const closeGap = () => {
+    if (i > gapA || j > gapB) hunks.push({ a0: gapA, a1: i, b0: gapB, b1: j });
+  };
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      closeGap();
+      i++;
+      j++;
+      gapA = i;
+      gapB = j;
+    } else if (lcs[i + 1][j] >= lcs[i][j + 1]) {
+      i++;
+    } else {
+      j++;
+    }
+  }
+  i = a.length;
+  j = b.length;
+  closeGap();
+
+  // Stretches are separated by unchanged words, so a deleted stretch's neighbour is unchanged,
+  // unless the previous change already took it (a deletion at the start, attached to word 0).
+  const changes: typeof hunks = [];
+  for (const h of hunks) {
+    const last = changes[changes.length - 1];
+    if (h.b1 > h.b0 || b.length === 0) changes.push(h);
+    else if (h.b0 === 0) changes.push({ a0: h.a0, a1: h.a1 + 1, b0: 0, b1: 1 });
+    else if (last && last.b1 === h.b0) last.a1 = h.a1;
+    else changes.push({ a0: h.a0 - 1, a1: h.a1, b0: h.b0 - 1, b1: h.b0 });
+  }
+  return changes.map((c) => ({
+    from: c.b0,
+    to: c.b1 - 1,
+    original: a.slice(c.a0, c.a1).join(' '),
+  }));
+}
+
+/** The change covering any of words `from`..`to`, if there is one. */
+export function findLineChange(
+  changes: LineWordChange[],
+  from: number,
+  to: number,
+): LineWordChange | null {
+  return changes.find((c) => c.from <= to && c.to >= from) ?? null;
+}
+
+/** The line with one change put back to the original words. */
+export function restoreLineChange(currentText: string, change: LineWordChange): string {
+  const words = getWordTokens(currentText);
+  return [
+    ...words.slice(0, change.from),
+    ...getWordTokens(change.original),
+    ...words.slice(change.to + 1),
+  ].join(' ');
 }

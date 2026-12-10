@@ -131,7 +131,8 @@
     "originalText": "原文：{text}",
     "editedLine": "改过的字幕，原文：{text}",
     "lineEditConflict": "这行字幕刚被改过，请刷新页面后再改",
-    "lineEditFailed": "字幕没保存：{error}"
+    "lineEditFailed": "字幕没保存：{error}",
+    "addedWords": "后加的词（原字幕里没有）"
   },
   "lookup": {
     "query": "查询",
@@ -176,7 +177,12 @@
     "editSubtitleHint": "修改这一行字幕的文字",
     "replaceHint": "把选中的词改成（改的是字幕原文）· Enter 保存 · Esc 取消",
     "replaceEmpty": "留空 = 删掉这些词",
-    "editWholeLine": "改整行"
+    "editWholeLine": "改整行",
+    "subtitleOriginal": "字幕原来是：{text}",
+    "subtitleAdded": "这些词是后加的",
+    "restoreWords": "恢复原词",
+    "saveWords": "改字幕（Enter）",
+    "wordInputHint": "Enter 改字幕 · Esc 不改了"
   },
   "dictionary": {
     "title": "随手词典",

@@ -97,5 +97,5 @@ export function useLineEdit({
     [commit, segments],
   );
 
-  return { editingIndex, start, cancel, save, replaceWords };
+  return { editingIndex, start, cancel, save, replaceWords, saveLine: commit };
 }

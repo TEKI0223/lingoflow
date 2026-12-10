@@ -167,6 +167,7 @@ export function WatchSubtitleList({
                   <SubtitleWordLine
                     variant="list"
                     text={segment.text}
+                    originalText={segment.original_text}
                     segmentIndex={index}
                     isActive={isActive}
                     selectionKeys={selectionKeys}

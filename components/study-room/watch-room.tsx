@@ -8,6 +8,7 @@ import { useSubtitleLookup } from '@/hooks/use-subtitle-lookup';
 import { useLineLoop } from '@/hooks/use-line-loop';
 import { useWatchShortcuts } from '@/hooks/use-watch-shortcuts';
 import { useLineEdit } from '@/hooks/use-line-edit';
+import { useWordEdit } from '@/hooks/use-word-edit';
 import { usePlaybackProgress } from '@/hooks/use-playback-progress';
 import { SubtitleUploadPanel } from '@/components/transcript/subtitle-upload-panel';
 import { VideoProgressLine } from '@/components/video/video-progress-line';
@@ -26,7 +27,6 @@ import { PriorLookupHint } from '@/components/dictionary/prior-lookup-hint';
 import { usePocketDictionary } from '@/components/dictionary/dictionary-provider';
 import { cn } from '@/lib/utils';
 import { formatTime } from '@/lib/utils/format';
-import { selectedWordsText } from '@/lib/utils/line-edit';
 import { getCenteredSubtitleRows, getCurrentLineIndex } from '@/lib/study-room/subtitle-rows';
 import { parseWatchLayout, type WatchLayout } from '@/lib/study-room/study-mode-routing';
 import type { TranscriptSource } from '@/lib/pipeline/transcription-pipeline';
@@ -272,23 +272,7 @@ export function WatchRoom({
       ),
   });
 
-  // Replacing the selected words from the lookup card (one run of words on one line).
-  const range = lookup.selectedRange;
-  const wordEdit =
-    range && liveSegments[range.s]
-      ? {
-          initial: selectedWordsText(liveSegments[range.s].text, range.from, range.to),
-          onSave: async (replacement: string) => {
-            const hadLookup = lookup.activeLookup !== null;
-            const count = await lineEdit.replaceWords(range, replacement);
-            // Before a lookup: select what was typed, ready to look it up.
-            if (!hadLookup) {
-              if (count > 0) lookup.selectWords(range.s, range.from, count);
-              else lookup.close();
-            }
-          },
-        }
-      : null;
+  const wordEdit = useWordEdit({ lookup, segments: liveSegments, lineEdit });
 
   const lookupPanel = lookup.isOpen && (
     <>
@@ -435,6 +419,7 @@ export function WatchRoom({
                             <SubtitleWordLine
                               key={`${segment.start_time}-${index}`}
                               text={segment.text}
+                              originalText={segment.original_text}
                               segmentIndex={index}
                               isActive={index === (browsedIndex ?? activeSegmentIndex)}
                               marked={index === browsedIndex}

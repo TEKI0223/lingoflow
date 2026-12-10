@@ -43,7 +43,7 @@
 - 改表结构：在 `lib/db/schema.ts` 末尾追加一个新的编号迁移（启动时会自动应用），不要修改已经发布的迁移。改动会影响已有学习记录时，先确认迁移方式。
 - SQLite 约定：id 是 UUID 文本，时间是 ISO-8601 UTC 文本，JSON 和数组存成 JSON 文本，布尔值用 0/1。SQL 一律用 `?` 传参，不要拼接用户输入。数据库访问都放在 `lib/db`。
 - 字幕里词的位置统一用 `{s, w, t}` 表示（第几行、行内第几个词、原文），规则在 `lib/utils/subtitle-tokens.ts`。字幕被替换（比如上传字幕）后，查询记录的位置在加载时按原文和时间重新找回（`resolveTokenPositions`）。
-- 手动改字幕（看视频模式，`lib/db/transcript-lines.ts`）：直接改共享的 `transcripts.segments` 里那一行的文字，时间不动；第一次改时在这一行存 `original_text`，用来显示标记和恢复原文。保存时所有用户在这个视频上的查询记录按词对齐（`lib/utils/line-edit.ts`）跟着挪，句子和上下文一起刷新。上传字幕会整份替换，手动修改随之丢掉（12-10 决定：上传的通常是更准的人工字幕）。
+- 手动改字幕（看视频模式，`lib/db/transcript-lines.ts`）：直接改共享的 `transcripts.segments` 里那一行的文字，时间不动；第一次改时在这一行存 `original_text`，用来显示标记和恢复原文。保存时所有用户在这个视频上的查询记录按词对齐（`lib/utils/line-edit.ts`）跟着挪，句子和上下文一起刷新。改过的词不另存记录：显示时拿 `original_text` 和现在的文字逐词对比（`diffLineWords`），标出改过的词，也能单独恢复。上传字幕会整份替换，手动修改随之丢掉（12-10 决定：上传的通常是更准的人工字幕）。
 - 字幕质量：`subtitle-raw` < `subtitle-aligned`（用 YouTube 的逐词时间重新切句，YouTube 自动字幕默认就是这种）< `subtitle-enhanced`（以前用 AI 润色过的；润色功能 12-10 删了，旧数据还在）。读取时取质量最高的一份，写入时不能用低质量的覆盖高质量的。
 - 没有字幕的视频导入时会被拒绝；学习页在字幕为空时显示“上传字幕”作为兜底。
 - 新增视频来源：扩展 `types/video.ts` 的 `VideoSourceType`，按编译器报错补齐 provider、URL 解析、metadata、字幕获取（各处都是 `switch`），再加 dashboard 标签文案。`videos.source_type` 的 CHECK 现在允许 youtube / bilibili / local，超出时加迁移。

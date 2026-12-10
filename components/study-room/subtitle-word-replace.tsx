@@ -2,53 +2,169 @@
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Check, Loader2, Rows3, X } from 'lucide-react';
+import { Check, Loader2, Rows3, Undo2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { cleanLineText, MAX_LINE_LENGTH } from '@/lib/utils/line-edit';
-
-interface SubtitleWordReplaceProps {
-  /** The selected words as they are in the subtitle (outer punctuation left out). */
-  initial: string;
-  /** Saves the replacement; rejects to stay open. */
-  onSave: (replacement: string) => Promise<void>;
-  onCancel: () => void;
-  /** Switches to editing the whole line instead. */
-  onEditLine: () => void;
-}
+import type { WordEdit } from '@/hooks/use-word-edit';
 
 const buttonClass =
   'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium transition-colors disabled:opacity-50';
 
-/** In the lookup card: type what the selected subtitle words should be. Enter saves, Esc cancels. */
-export function SubtitleWordReplace({
-  initial,
-  onSave,
-  onCancel,
-  onEditLine,
-}: SubtitleWordReplaceProps) {
-  const t = useTranslations('lookup');
+const inputClass =
+  'min-w-0 flex-1 rounded-md border border-white/20 bg-white/10 px-2 py-1 text-sm text-white placeholder:text-white/40 focus:border-indigo-300 focus:outline-none';
+
+/** Saves the input's value unless unchanged; `saving` while the request runs. */
+function useWordSave(initial: string, onSave: (value: string) => Promise<void>) {
   const [value, setValue] = useState(initial);
   const [saving, setSaving] = useState(false);
+  const changed = cleanLineText(value) !== cleanLineText(initial);
+  const save = async () => {
+    if (saving || !changed) return;
+    setSaving(true);
+    try {
+      await onSave(value);
+    } catch {
+      // The watch room shows the error; keep the input as typed.
+    } finally {
+      setSaving(false);
+    }
+  };
+  return { value, setValue, saving, changed, save };
+}
+
+/** "Subtitle had: … · Restore" for words changed by hand. */
+export function SubtitleChangeNote({ wordEdit }: { wordEdit: WordEdit }) {
+  const t = useTranslations('lookup');
+  const [busy, setBusy] = useState(false);
+  if (wordEdit.original === null) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-amber-200/90">
+      <span className="min-w-0">
+        {wordEdit.original
+          ? t('subtitleOriginal', { text: wordEdit.original })
+          : t('subtitleAdded')}
+      </span>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await wordEdit.onRestore();
+          } catch {
+            // Reported by the watch room.
+          } finally {
+            setBusy(false);
+          }
+        }}
+        className={cn(buttonClass, 'px-1.5 text-amber-100 hover:bg-amber-400/20')}
+      >
+        {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Undo2 className="h-3 w-3" />}
+        {t('restoreWords')}
+      </button>
+    </p>
+  );
+}
+
+interface SubtitleWordInputProps {
+  wordEdit: WordEdit;
+  /** Focus changes, so the card can grey out "Look up" while Enter saves the words. */
+  onFocusChange: (focused: boolean) => void;
+}
+
+/**
+ * The lookup card before a lookup: the selected words in an input, editable in place. While it
+ * has focus, Enter saves (the check button lights up); Esc puts the words back and leaves it.
+ */
+export function SubtitleWordInput({ wordEdit, onFocusChange }: SubtitleWordInputProps) {
+  const t = useTranslations('lookup');
+  const { value, setValue, saving, changed, save } = useWordSave(wordEdit.initial, wordEdit.onSave);
+  const [focused, setFocused] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const setFocus = (next: boolean) => {
+    setFocused(next);
+    onFocusChange(next);
+  };
+  const armed = focused && changed;
+
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center gap-1.5">
+        <input
+          ref={inputRef}
+          value={value}
+          maxLength={MAX_LINE_LENGTH}
+          disabled={saving}
+          onChange={(e) => setValue(e.target.value)}
+          onFocus={() => setFocus(true)}
+          onBlur={() => setFocus(false)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              if (changed) void save();
+              else inputRef.current?.blur();
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              e.stopPropagation();
+              setValue(wordEdit.initial);
+              inputRef.current?.blur();
+            }
+          }}
+          aria-label={t('editSubtitle')}
+          spellCheck={false}
+          placeholder={t('replaceEmpty')}
+          className={inputClass}
+        />
+        <button
+          type="button"
+          // Keep the input focused, so the click saves rather than blurring first.
+          onPointerDown={(e) => e.preventDefault()}
+          onClick={() => void save()}
+          disabled={saving || !changed}
+          title={t('saveWords')}
+          aria-label={t('saveWords')}
+          className={cn(
+            'rounded-md p-1.5 transition-colors disabled:opacity-40',
+            armed
+              ? 'bg-emerald-500 text-white ring-2 ring-emerald-300/60 hover:bg-emerald-400'
+              : 'text-white/60 hover:bg-white/10',
+          )}
+        >
+          {saving ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Check className="h-3.5 w-3.5" />
+          )}
+        </button>
+      </div>
+      {focused && <p className="text-[11px] text-white/45">{t('wordInputHint')}</p>}
+      <SubtitleChangeNote wordEdit={wordEdit} />
+    </div>
+  );
+}
+
+interface SubtitleWordReplaceProps {
+  wordEdit: WordEdit;
+  /** Called after saving or restoring, and on cancel. */
+  onClose: () => void;
+  /** Switches to editing the whole line instead. */
+  onEditLine: () => void;
+}
+
+/** A saved lookup's card: type what the selected subtitle words should be. Enter saves, Esc cancels. */
+export function SubtitleWordReplace({ wordEdit, onClose, onEditLine }: SubtitleWordReplaceProps) {
+  const t = useTranslations('lookup');
+  const { value, setValue, saving, changed, save } = useWordSave(wordEdit.initial, async (v) => {
+    await wordEdit.onSave(v);
+    onClose();
+  });
   const inputRef = useRef<HTMLInputElement>(null);
 
   useLayoutEffect(() => {
     inputRef.current?.focus({ preventScroll: true });
     inputRef.current?.select();
   }, []);
-
-  const save = async () => {
-    if (saving) return;
-    if (cleanLineText(value) === cleanLineText(initial)) {
-      onCancel();
-      return;
-    }
-    setSaving(true);
-    try {
-      await onSave(value);
-    } catch {
-      setSaving(false);
-    }
-  };
 
   return (
     <div className="mt-2 space-y-1.5">
@@ -63,17 +179,27 @@ export function SubtitleWordReplace({
           if (e.nativeEvent.isComposing) return;
           if (e.key === 'Enter') {
             e.preventDefault();
-            void save();
+            if (changed) void save();
+            else onClose();
           } else if (e.key === 'Escape') {
             e.preventDefault();
             e.stopPropagation();
-            onCancel();
+            onClose();
           }
         }}
         aria-label={t('editSubtitle')}
         spellCheck={false}
-        className="w-full rounded-md border border-white/20 bg-white/10 px-2 py-1.5 text-sm text-white placeholder:text-white/40 focus:border-indigo-300 focus:outline-none"
         placeholder={t('replaceEmpty')}
+        className={cn(inputClass, 'w-full py-1.5')}
+      />
+      <SubtitleChangeNote
+        wordEdit={{
+          ...wordEdit,
+          onRestore: async () => {
+            await wordEdit.onRestore();
+            onClose();
+          },
+        }}
       />
       <div className="flex flex-wrap items-center gap-1">
         <button
@@ -87,7 +213,7 @@ export function SubtitleWordReplace({
         </button>
         <button
           type="button"
-          onClick={onCancel}
+          onClick={onClose}
           disabled={saving}
           className={cn(buttonClass, 'text-white/70 hover:bg-white/10')}
         >
@@ -97,7 +223,7 @@ export function SubtitleWordReplace({
         <button
           type="button"
           onClick={() => void save()}
-          disabled={saving}
+          disabled={saving || !changed}
           className={cn(buttonClass, 'bg-indigo-500 text-white hover:bg-indigo-400')}
         >
           {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
