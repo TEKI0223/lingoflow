@@ -58,6 +58,21 @@ export function DictionaryBrowser({ width, searchRef }: DictionaryBrowserProps) 
       ?.scrollIntoView({ block: 'nearest' });
   }, [dict.selectedKey, groupMode]);
 
+  // Opening the window after new lookups were made: show them first. With
+  // nothing new, the list stays where it was left.
+  useEffect(() => {
+    if (dict.openCount === 0 || dict.freshKeys.size === 0) return;
+    const list = listRef.current;
+    if (!list) return;
+    if (groupMode === 'recent' && !query.trim()) {
+      list.scrollTop = 0;
+    } else {
+      list.querySelector('[data-fresh]')?.scrollIntoView({ block: 'center' });
+    }
+    // Only when the window opens, not as the list changes underneath.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dict.openCount]);
+
   const split = width >= SPLIT_WIDTH;
   const showList = split || !selected;
   const showDetail = split || !!selected;
@@ -71,17 +86,28 @@ export function DictionaryBrowser({ width, searchRef }: DictionaryBrowserProps) 
   const renderRow = (entry: DictionaryEntry, groupId: string) => {
     const latest = entry.occurrences[0];
     const isSelected = entry.key === dict.selectedKey;
+    const isFresh = dict.freshKeys.has(entry.key);
     return (
-      <li key={`${groupId}-${entry.key}`} data-entry-key={entry.key}>
+      <li
+        key={`${groupId}-${entry.key}`}
+        data-entry-key={entry.key}
+        data-fresh={isFresh || undefined}
+      >
         <button
           type="button"
           onClick={() => dict.selectEntry(entry.key)}
           className={cn(
             'block w-full border-b border-border/60 px-3 py-2 text-left transition-colors hover:bg-muted/70',
+            isFresh && 'bg-amber-500/10',
             isSelected && 'bg-muted',
           )}
         >
           <div className="flex items-baseline gap-1.5">
+            {isFresh && (
+              <span className="shrink-0 self-center rounded bg-amber-500/20 px-1 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                {t('freshBadge')}
+              </span>
+            )}
             <span className="truncate font-medium">{entry.canonicalForm}</span>
             {entry.seenAs.length > 0 && (
               <span className="truncate text-xs text-muted-foreground">

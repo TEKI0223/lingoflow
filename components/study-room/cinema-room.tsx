@@ -107,9 +107,27 @@ export function CinemaRoom({
   useEffect(() => {
     seekRef.current = player.seekTo;
   }, [player.seekTo]);
+  const livePlayerRef = useRef(player);
+  useEffect(() => {
+    livePlayerRef.current = player;
+  }, [player]);
+  const lookupOpenRef = useRef(false);
   const registerPlayer = dictionary?.registerPlayer;
   useEffect(
-    () => registerPlayer?.({ videoExtId: videoId, seek: (time) => seekRef.current(time) }),
+    () =>
+      registerPlayer?.({
+        videoExtId: videoId,
+        seek: (time) => seekRef.current(time),
+        pauseIfPlaying: () => {
+          if (livePlayerRef.current.playerState !== 'playing') return false;
+          livePlayerRef.current.pause();
+          return true;
+        },
+        // Stay paused if a lookup card was opened while the dictionary was out.
+        resume: () => {
+          if (!lookupOpenRef.current) livePlayerRef.current.play();
+        },
+      }),
     [registerPlayer, videoId],
   );
 
@@ -121,6 +139,9 @@ export function CinemaRoom({
     player,
     locale,
   });
+  useEffect(() => {
+    lookupOpenRef.current = lookup.isOpen;
+  }, [lookup.isOpen]);
 
   // Snap back to the live subtitle window whenever playback resumes.
   const [lastPlayerState, setLastPlayerState] = useState(player.playerState);

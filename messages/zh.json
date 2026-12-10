@@ -358,6 +358,7 @@
     "seenBefore": "之前查过 {count} 次",
     "seenBeforeOther": "另外还查过 {count} 次",
     "latestFrom": "最近一次：{source} {time}",
-    "viewInDictionary": "在词典中查看"
+    "viewInDictionary": "在词典中查看",
+    "freshBadge": "新"
   }
 }

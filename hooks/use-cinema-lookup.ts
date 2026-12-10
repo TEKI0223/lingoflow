@@ -177,12 +177,20 @@ export function useCinemaLookup({
   const onWordPointerDown = useCallback(
     (pos: TokenPosition, mods: WordPointerModifiers) => {
       if (status === 'loading') return;
+      const key = positionKey(pos.s, pos.w);
+      const plain = !mods.shiftKey && !mods.metaKey && !mods.ctrlKey;
+      // A second plain click on the current selection or on the open lookup's
+      // words closes it again (and resumes playback if the lookup paused it).
+      if (plain && (selectionKeys.has(key) || activeKeys.has(key))) {
+        dismiss();
+        return;
+      }
       pauseForLookup();
       setError(null);
       setStatus('idle');
 
       const additive = mods.metaKey || mods.ctrlKey;
-      const saved = lookupByPosition.get(positionKey(pos.s, pos.w));
+      const saved = lookupByPosition.get(key);
       if (saved && !additive && !mods.shiftKey) {
         anchorRef.current = null;
         setSelection([]);
@@ -198,7 +206,6 @@ export function useCinemaLookup({
       if (additive) {
         anchorRef.current = pos;
         setSelection((prev) => {
-          const key = positionKey(pos.s, pos.w);
           const exists = prev.some((p) => positionKey(p.s, p.w) === key);
           const next = exists ? prev.filter((p) => positionKey(p.s, p.w) !== key) : [...prev, pos];
           return next.sort(comparePositions);
@@ -209,7 +216,7 @@ export function useCinemaLookup({
       draggingRef.current = true;
       setSelection([pos]);
     },
-    [lookupByPosition, pauseForLookup, segments, status],
+    [activeKeys, dismiss, lookupByPosition, pauseForLookup, segments, selectionKeys, status],
   );
 
   const onWordPointerEnter = useCallback(
@@ -227,8 +234,11 @@ export function useCinemaLookup({
     setError(null);
     try {
       const lookup = await requestLookup({ videoId, positions: selection, locale, modelId });
+      // The server has saved it either way, so it always gets its underline;
+      // the card only opens if this request is still the current one (not
+      // dismissed with Esc or by resuming playback while it ran).
+      setLookups((prev) => (prev.some((l) => l.id === lookup.id) ? prev : [...prev, lookup]));
       if (requestId !== requestIdRef.current) return;
-      setLookups((prev) => [...prev, lookup]);
       anchorRef.current = null;
       setSelection([]);
       setActiveLookupId(lookup.id);

@@ -174,7 +174,9 @@ function FloatingDictionary() {
         title={t('open')}
         className={cn(
           'fixed right-0 top-1/2 z-[60] flex -translate-y-1/2 flex-col items-center gap-1.5 rounded-l-lg border border-r-0 border-border bg-popover/85 px-1.5 py-2.5 text-muted-foreground shadow-md backdrop-blur transition-all duration-200 hover:bg-popover hover:pr-2.5 hover:text-foreground',
-          isOpen ? 'pointer-events-none translate-x-full opacity-0' : 'opacity-70 hover:opacity-100',
+          isOpen
+            ? 'pointer-events-none translate-x-full opacity-0'
+            : 'opacity-70 hover:opacity-100',
         )}
       >
         <BookOpen className="h-4 w-4" />

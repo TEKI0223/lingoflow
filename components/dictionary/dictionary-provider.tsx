@@ -21,6 +21,10 @@ type LoadState = 'loading' | 'ready' | 'error';
 interface PlayerHandle {
   videoExtId: string;
   seek: (time: number) => void;
+  /** Pauses if playing; true when it did. */
+  pauseIfPlaying: () => boolean;
+  /** Resumes playback paused by the dictionary. */
+  resume: () => void;
 }
 
 interface DictionaryContextValue {
@@ -32,6 +36,10 @@ interface DictionaryContextValue {
   open: () => void;
   dock: () => void;
   toggle: () => void;
+  /** Entries with lookups made since the window was last tucked away. */
+  freshKeys: ReadonlySet<string>;
+  /** Bumped each time the window opens on its own (not for a given entry). */
+  openCount: number;
   selectedKey: string | null;
   selectEntry: (key: string | null) => void;
   /** Opens the window on the entry for a canonical form. */
@@ -68,6 +76,14 @@ export function DictionaryProvider({ children }: { children: React.ReactNode }) 
   const playerRef = useRef<PlayerHandle | null>(null);
   const loadIdRef = useRef(0);
   const followKeyRef = useRef<string | null>(null);
+  // Lookup ids the user has already had the chance to see in the window.
+  const [seenIds, setSeenIds] = useState<ReadonlySet<string> | null>(null);
+  const [openCount, setOpenCount] = useState(0);
+  const lookupsRef = useRef(lookups);
+  useEffect(() => {
+    lookupsRef.current = lookups;
+  }, [lookups]);
+  const pausedByDictionaryRef = useRef(false);
 
   const reload = useCallback(() => {
     const loadId = ++loadIdRef.current;
@@ -75,6 +91,7 @@ export function DictionaryProvider({ children }: { children: React.ReactNode }) 
       (next) => {
         if (loadId !== loadIdRef.current) return;
         setLookups(next);
+        setSeenIds((prev) => prev ?? new Set(next.map((l) => l.id)));
         setLoadState('ready');
       },
       () => {
@@ -111,6 +128,14 @@ export function DictionaryProvider({ children }: { children: React.ReactNode }) 
   );
 
   const entries = useMemo(() => buildEntries(lookups), [lookups]);
+  const freshKeys = useMemo(() => {
+    const keys = new Set<string>();
+    if (!seenIds) return keys;
+    for (const entry of entries) {
+      if (entry.occurrences.some((o) => !seenIds.has(o.id))) keys.add(entry.key);
+    }
+    return keys;
+  }, [entries, seenIds]);
 
   // When an edit renames the open entry's only record, follow it to its new headword.
   useEffect(() => {
@@ -122,11 +147,20 @@ export function DictionaryProvider({ children }: { children: React.ReactNode }) 
 
   const isOpenRef = useRef(false);
   const setOpen = useCallback(
-    (next: boolean) => {
-      // Refresh whenever the window comes out, in case lookups changed meanwhile.
-      if (next && !isOpenRef.current) void reload();
+    (next: boolean, forEntry = false) => {
+      const wasOpen = isOpenRef.current;
       isOpenRef.current = next;
       setIsOpen(next);
+      if (next && !wasOpen) {
+        // Refresh in case lookups changed meanwhile, and hold the video while reading.
+        void reload();
+        if (!forEntry) setOpenCount((n) => n + 1);
+        pausedByDictionaryRef.current = playerRef.current?.pauseIfPlaying() ?? false;
+      } else if (!next && wasOpen) {
+        setSeenIds(new Set(lookupsRef.current.map((l) => l.id)));
+        if (pausedByDictionaryRef.current) playerRef.current?.resume();
+        pausedByDictionaryRef.current = false;
+      }
     },
     [reload],
   );
@@ -137,9 +171,9 @@ export function DictionaryProvider({ children }: { children: React.ReactNode }) 
   const openEntry = useCallback(
     (canonicalForm: string) => {
       setSelectedKey(normalizeText(canonicalForm));
-      open();
+      setOpen(true, true);
     },
-    [open],
+    [setOpen],
   );
 
   const jumpTo = useCallback(
@@ -149,7 +183,9 @@ export function DictionaryProvider({ children }: { children: React.ReactNode }) 
         player.seek(lookup.startTime);
         return;
       }
-      router.push(`/video/${encodeURIComponent(lookup.videoExtId)}/cinema?t=${Math.floor(lookup.startTime)}`);
+      router.push(
+        `/video/${encodeURIComponent(lookup.videoExtId)}/cinema?t=${Math.floor(lookup.startTime)}`,
+      );
     },
     [router],
   );
@@ -157,7 +193,10 @@ export function DictionaryProvider({ children }: { children: React.ReactNode }) 
   const registerPlayer = useCallback((handle: PlayerHandle) => {
     playerRef.current = handle;
     return () => {
-      if (playerRef.current === handle) playerRef.current = null;
+      if (playerRef.current === handle) {
+        playerRef.current = null;
+        pausedByDictionaryRef.current = false;
+      }
     };
   }, []);
 
@@ -192,6 +231,8 @@ export function DictionaryProvider({ children }: { children: React.ReactNode }) 
       open,
       dock,
       toggle,
+      freshKeys,
+      openCount,
       selectedKey,
       selectEntry: setSelectedKey,
       openEntry,
@@ -201,11 +242,13 @@ export function DictionaryProvider({ children }: { children: React.ReactNode }) 
     [
       dock,
       entries,
+      freshKeys,
       isOpen,
       jumpTo,
       loadState,
       lookups,
       open,
+      openCount,
       openEntry,
       registerPlayer,
       reload,

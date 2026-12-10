@@ -358,6 +358,7 @@
     "seenBefore": "{count, plural, one {Looked up once before} other {Looked up # times before}}",
     "seenBeforeOther": "{count, plural, one {Also looked up once elsewhere} other {Also looked up # times elsewhere}}",
     "latestFrom": "Last time: {source} {time}",
-    "viewInDictionary": "View in dictionary"
+    "viewInDictionary": "View in dictionary",
+    "freshBadge": "New"
   }
 }

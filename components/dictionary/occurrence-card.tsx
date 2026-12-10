@@ -102,8 +102,7 @@ export function OccurrenceCard({ lookup, onJump }: OccurrenceCardProps) {
     }
   };
 
-  const showSelected =
-    normalizeText(lookup.selectedText) !== normalizeText(lookup.canonicalForm);
+  const showSelected = normalizeText(lookup.selectedText) !== normalizeText(lookup.canonicalForm);
 
   return (
     <article className="rounded-lg border border-border bg-background/60 p-2.5">
@@ -149,7 +148,10 @@ export function OccurrenceCard({ lookup, onJump }: OccurrenceCardProps) {
                 type="button"
                 onClick={startEdit}
                 disabled={busy}
-                className={cn(buttonClass, 'text-muted-foreground hover:bg-muted hover:text-foreground')}
+                className={cn(
+                  buttonClass,
+                  'text-muted-foreground hover:bg-muted hover:text-foreground',
+                )}
               >
                 <Pencil className="h-3 w-3" />
                 {tl('edit')}

@@ -358,6 +358,7 @@
     "seenBefore": "以前に {count} 回調べました",
     "seenBeforeOther": "ほかに {count} 回調べています",
     "latestFrom": "前回：{source} {time}",
-    "viewInDictionary": "辞書で見る"
+    "viewInDictionary": "辞書で見る",
+    "freshBadge": "新着"
   }
 }
