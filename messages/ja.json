@@ -248,6 +248,8 @@
     "jump": "ここから再生",
     "seenBefore": "以前に {count} 回調べました",
     "seenBeforeOther": "ほかに {count} 回調べています",
+    "inExpressions": "これを含む表現を検索済み",
+    "moreExpressions": "ほか {count} 件",
     "latestFrom": "前回：{source} {time}",
     "viewInDictionary": "辞書で見る",
     "freshBadge": "新着"

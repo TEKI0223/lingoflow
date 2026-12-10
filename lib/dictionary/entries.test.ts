@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildEntries, searchEntries } from './entries';
+import { buildEntries, findExpressionsContaining, searchEntries } from './entries';
 import type { DictionaryLookup } from '@/types/lookup';
 
 function lookup(over: Partial<DictionaryLookup>): DictionaryLookup {
@@ -66,5 +66,47 @@ describe('dictionary collocations', () => {
       searchEntries(entries, '艰巨').map((e) => e.key),
       ['formidable'],
     );
+  });
+});
+
+describe('findExpressionsContaining', () => {
+  const entries = buildEntries([
+    lookup({
+      id: 'expr',
+      canonicalForm: 'be accustomed to',
+      selectedText: 'accustomed to',
+      kind: 'phrase',
+      components: ['accustom', 'to'],
+      createdAt: '2026-12-08T00:00:00.000Z',
+    }),
+    lookup({
+      id: 'scene',
+      canonicalForm: 'set the scene',
+      selectedText: 'set the scene',
+      kind: 'idiom',
+      components: ['set', 'scene'],
+      createdAt: '2026-12-09T00:00:00.000Z',
+    }),
+    lookup({ id: 'word', canonicalForm: 'scene', selectedText: 'scene' }),
+  ]);
+  const keys = (text: string) => findExpressionsContaining(entries, text).map((e) => e.key);
+
+  it('finds an expression by a word of its headword or selected text', () => {
+    assert.deepEqual(keys('Accustomed,'), ['be accustomed to']);
+  });
+
+  it('finds an expression by a component lemma', () => {
+    assert.deepEqual(keys('accustom'), ['be accustomed to']);
+  });
+
+  it('lists only expressions, not a word entry of the same word', () => {
+    assert.deepEqual(keys('scene'), ['set the scene']);
+  });
+
+  it('finds nothing for function words, several words or no match', () => {
+    assert.deepEqual(keys('to'), []);
+    assert.deepEqual(keys('the'), []);
+    assert.deepEqual(keys('accustomed to'), []);
+    assert.deepEqual(keys('custom'), []);
   });
 });

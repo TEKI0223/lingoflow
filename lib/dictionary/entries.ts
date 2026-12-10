@@ -212,3 +212,37 @@ export function findEntriesForSelection(
     (entry) => entry.key === text || entry.forms.includes(text) || entry.seenAs.includes(text),
   );
 }
+
+// Words too common to point to an expression on their own (selecting "to" should not list every
+// expression with "to" in it).
+const FUNCTION_WORDS = new Set(
+  (
+    'a an the this that these those some any no every each ' +
+    'be am is are was were been being have has had having do does did done ' +
+    'will would shall should can could may might must ' +
+    'i me my you your he him his she her it its we us our they them their ' +
+    'one ones oneself someone something sb sth ' +
+    'to of in on at by for with from up down out off over into onto about as than ' +
+    'and or but if so not nor yet'
+  ).split(' '),
+);
+
+/**
+ * For one selected word with no entry of its own: the multi-word expressions looked up before
+ * that contain it (in their headword, the text selected then, or their component lemmas), newest
+ * first. Function words find nothing.
+ */
+export function findExpressionsContaining(
+  entries: DictionaryEntry[],
+  selectionText: string,
+): DictionaryEntry[] {
+  const word = normalizeText(selectionText);
+  if (!word || word.includes(' ') || FUNCTION_WORDS.has(word)) return [];
+  return entries.filter(
+    (entry) =>
+      entry.kind !== 'word' &&
+      entry.key !== word &&
+      (entry.components.includes(word) ||
+        [entry.key, ...entry.seenAs].some((text) => text.split(' ').includes(word))),
+  );
+}
