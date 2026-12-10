@@ -182,7 +182,11 @@
     "subtitleAdded": "这些词是后加的",
     "restoreWords": "恢复原词",
     "saveWords": "改字幕（Enter）",
-    "wordInputHint": "Enter 改字幕 · Esc 不改了"
+    "wordInputHint": "Enter 改字幕 · Esc 不改了",
+    "subtitleFix": "字幕可能有误：{wrong} → {correct}",
+    "applyFix": "改成这样",
+    "applyFixHint": "直接改字幕，之后可以恢复原词",
+    "dismissFix": "忽略"
   },
   "dictionary": {
     "title": "随手词典",

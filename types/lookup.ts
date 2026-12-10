@@ -1,3 +1,4 @@
+import type { SubtitleFix } from '@/lib/utils/subtitle-fix';
 import type { SelectedToken, TokenPosition } from '@/lib/utils/subtitle-tokens';
 
 export const LOOKUP_KINDS = ['word', 'phrase', 'phrasal_verb', 'idiom'] as const;
@@ -26,6 +27,8 @@ export interface WordLookup {
   model: string | null;
   userEdited: boolean;
   createdAt: string;
+  /** A likely transcription error the AI noticed in this line, until applied or dismissed. */
+  subtitleFix: SubtitleFix | null;
 }
 
 export interface LookupEditPayload {
@@ -36,6 +39,8 @@ export interface LookupEditPayload {
   usageNote?: string | null;
   /** Moves the lookup onto other words in the transcript (the explanation is kept). */
   positions?: TokenPosition[];
+  /** Hides the subtitle fix the AI suggested. */
+  dismissSubtitleFix?: true;
 }
 
 /** A lookup listed in the pocket dictionary, with the video it came from. */

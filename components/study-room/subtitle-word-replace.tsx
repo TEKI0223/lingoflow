@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Check, Loader2, Rows3, Undo2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { cleanLineText, MAX_LINE_LENGTH } from '@/lib/utils/line-edit';
+import type { SubtitleFixAction } from '@/hooks/use-subtitle-fix';
 import type { WordEdit } from '@/hooks/use-word-edit';
 
 const buttonClass =
@@ -229,6 +230,52 @@ export function SubtitleWordReplace({ wordEdit, onClose, onEditLine }: SubtitleW
           {t('save')}
         </button>
       </div>
+    </div>
+  );
+}
+
+/** A saved lookup's card: the subtitle fix the AI suggested, applied with one click. */
+export function SubtitleFixNote({ fix }: { fix: SubtitleFixAction }) {
+  const t = useTranslations('lookup');
+  const [busy, setBusy] = useState<'apply' | 'dismiss' | null>(null);
+  const act = async (which: 'apply' | 'dismiss') => {
+    setBusy(which);
+    try {
+      await (which === 'apply' ? fix.onApply() : fix.onDismiss());
+    } catch {
+      // Reported by the watch room.
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-amber-500/15 px-2 py-1.5 text-xs text-amber-100">
+      <span className="min-w-0 flex-1">
+        {t('subtitleFix', { wrong: fix.wrong, correct: fix.correct })}
+      </span>
+      <button
+        type="button"
+        disabled={busy !== null}
+        onClick={() => void act('apply')}
+        title={t('applyFixHint')}
+        className={cn(buttonClass, 'bg-amber-400/25 text-amber-50 hover:bg-amber-400/40')}
+      >
+        {busy === 'apply' ? (
+          <Loader2 className="h-3 w-3 animate-spin" />
+        ) : (
+          <Check className="h-3 w-3" />
+        )}
+        {t('applyFix')}
+      </button>
+      <button
+        type="button"
+        disabled={busy !== null}
+        onClick={() => void act('dismiss')}
+        className={cn(buttonClass, 'text-amber-100/80 hover:bg-white/10')}
+      >
+        {busy === 'dismiss' ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+        {t('dismissFix')}
+      </button>
     </div>
   );
 }

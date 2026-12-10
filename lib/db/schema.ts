@@ -172,4 +172,11 @@ export const MIGRATIONS: Migration[] = [
        WHERE id NOT IN (SELECT vocabulary_id FROM user_lookups WHERE vocabulary_id IS NOT NULL)`,
     ],
   },
+  {
+    version: 3,
+    name: 'subtitle fix suggested by a lookup',
+    // JSON {wrong, correct}: a transcription error the AI noticed while looking a word up.
+    // Cleared when the user dismisses it; hidden once the wrong words are gone from the line.
+    statements: [`ALTER TABLE user_lookups ADD COLUMN subtitle_fix TEXT`],
+  },
 ];

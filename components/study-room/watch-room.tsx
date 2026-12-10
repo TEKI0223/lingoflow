@@ -9,6 +9,7 @@ import { useLineLoop } from '@/hooks/use-line-loop';
 import { useWatchShortcuts } from '@/hooks/use-watch-shortcuts';
 import { useLineEdit } from '@/hooks/use-line-edit';
 import { useWordEdit } from '@/hooks/use-word-edit';
+import { useSubtitleFix } from '@/hooks/use-subtitle-fix';
 import { usePlaybackProgress } from '@/hooks/use-playback-progress';
 import { SubtitleUploadPanel } from '@/components/transcript/subtitle-upload-panel';
 import { VideoProgressLine } from '@/components/video/video-progress-line';
@@ -273,6 +274,7 @@ export function WatchRoom({
   });
 
   const wordEdit = useWordEdit({ lookup, segments: liveSegments, lineEdit });
+  const subtitleFix = useSubtitleFix({ lookup, segments: liveSegments, lineEdit });
 
   const lookupPanel = lookup.isOpen && (
     <>
@@ -301,6 +303,7 @@ export function WatchRoom({
         onUndoCorrection={lookup.undoCorrection}
         onEditSubtitle={() => startLineEdit(lookup.selectedLine)}
         wordEdit={wordEdit}
+        subtitleFix={subtitleFix}
         onSeek={player.seekTo}
       />
     </>

@@ -5,7 +5,8 @@ import { useTranslations } from 'next-intl';
 import { Captions, Loader2, Pencil, Search, TextSelect, Trash2, Undo2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatTime } from '@/lib/utils/format';
-import { SubtitleChangeNote, SubtitleWordReplace } from './subtitle-word-replace';
+import { SubtitleChangeNote, SubtitleFixNote, SubtitleWordReplace } from './subtitle-word-replace';
+import type { SubtitleFixAction } from '@/hooks/use-subtitle-fix';
 import type { WordEdit } from '@/hooks/use-word-edit';
 import { LookupSelectionPanel } from './lookup-selection-panel';
 import {
@@ -42,6 +43,8 @@ interface LookupCardProps {
   onEditSubtitle: () => void;
   /** Set when the selection is one run of words on one line: replace just those words. */
   wordEdit: WordEdit | null;
+  /** A subtitle fix the AI suggested in this lookup's line. */
+  subtitleFix: SubtitleFixAction | null;
 }
 
 const fieldClass =
@@ -71,6 +74,7 @@ export function LookupCard({
   onUndoCorrection,
   onEditSubtitle,
   wordEdit,
+  subtitleFix,
 }: LookupCardProps) {
   const t = useTranslations('lookup');
   const [editing, setEditing] = useState(false);
@@ -294,6 +298,7 @@ export function LookupCard({
               </button>
             </div>
           )}
+          {subtitleFix && <SubtitleFixNote fix={subtitleFix} />}
           {wordEdit && <SubtitleChangeNote wordEdit={wordEdit} />}
           <p className="whitespace-pre-wrap leading-relaxed text-white/95">{lookup.explanation}</p>
           {lookup.usageNote && (

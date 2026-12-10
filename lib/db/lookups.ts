@@ -17,6 +17,7 @@ import {
   type LookupKind,
   type WordLookup,
 } from '@/types/lookup';
+import type { SubtitleFix } from '@/lib/utils/subtitle-fix';
 import type { TranscriptSegment } from '@/types/transcript';
 
 const LOOKUP_COLUMNS = [
@@ -36,6 +37,7 @@ const LOOKUP_COLUMNS = [
   'user_edited',
   'created_at',
   'vocabulary_id',
+  'subtitle_fix',
 ];
 const SELECT_LOOKUP = LOOKUP_COLUMNS.map((c) => `l.${c}`).join(', ');
 
@@ -56,6 +58,7 @@ interface LookupRow {
   user_edited: number;
   created_at: string;
   vocabulary_id: string | null;
+  subtitle_fix: string | null;
 }
 
 export interface VideoLookupContext {
@@ -84,6 +87,7 @@ function toWordLookup(row: LookupRow): WordLookup {
     model: row.model,
     userEdited: Boolean(row.user_edited),
     createdAt: row.created_at,
+    subtitleFix: parseJson<SubtitleFix | null>(row.subtitle_fix, null),
   };
 }
 
@@ -227,8 +231,8 @@ export async function createLookup(params: {
     `INSERT INTO user_lookups (
        id, user_id, video_id, transcript_id, vocabulary_id, selected_text, tokens, start_time,
        end_time, sentence, context_before, context_after, canonical_form, kind, part_of_speech,
-       explanation, usage_note, components, model, locale)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       explanation, usage_note, components, model, locale, subtitle_fix)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       userId,
@@ -250,6 +254,7 @@ export async function createLookup(params: {
       toJson(result.components),
       result.model,
       result.locale,
+      result.subtitleFix ? toJson(result.subtitleFix) : null,
     ],
   );
   const row = await getLookupRow(id, userId);
@@ -297,7 +302,10 @@ export async function updateLookup(id: string, payload: LookupEditPayload): Prom
   const row = await getLookupRow(id, userId);
   if (!row) throw new Error('Lookup not found');
 
-  const patch: Record<string, unknown> = { user_edited: 1, updated_at: nowIso() };
+  // Dismissing the subtitle fix alone is not an edit of the lookup.
+  const patch: Record<string, unknown> = { updated_at: nowIso() };
+  if (Object.keys(payload).some((key) => key !== 'dismissSubtitleFix')) patch.user_edited = 1;
+  if (payload.dismissSubtitleFix) patch.subtitle_fix = null;
 
   const explanation = cleanText(payload.explanation, 4000);
   if (explanation !== undefined) {

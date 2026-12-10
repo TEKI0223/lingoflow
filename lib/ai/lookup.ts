@@ -4,6 +4,7 @@ import { generateAIJson } from '@/lib/ai/client';
 import { getLemmaCandidates, normalizeLemma } from '@/lib/lexicon/lemma';
 import { alignExpression, describeSelection } from '@/lib/utils/selection-context';
 import { getWordTokens, normalizeToken, type SelectedToken } from '@/lib/utils/subtitle-tokens';
+import { cleanSubtitleFix, locateSubtitleFix, type SubtitleFix } from '@/lib/utils/subtitle-fix';
 import { LOOKUP_KINDS, type LookupKind } from '@/types/lookup';
 import type { TranscriptSegment } from '@/types/transcript';
 
@@ -23,6 +24,8 @@ const LOOKUP_SCHEMA = {
     explanation: { type: 'string' },
     usage_note: { type: 'string' },
     components: { type: 'array', items: { type: 'string' } },
+    subtitle_error: { type: 'string' },
+    subtitle_correction: { type: 'string' },
   },
   required: [
     'expression_words',
@@ -32,6 +35,8 @@ const LOOKUP_SCHEMA = {
     'explanation',
     'usage_note',
     'components',
+    'subtitle_error',
+    'subtitle_correction',
   ],
   additionalProperties: false,
 } as const;
@@ -44,6 +49,8 @@ interface LookupModelOutput {
   usage_note: string;
   components: string[];
   expression_words: string[];
+  subtitle_error?: string;
+  subtitle_correction?: string;
 }
 
 export interface LookupInput {
@@ -70,6 +77,8 @@ export interface LookupResult {
   explanation: string;
   usageNote: string | null;
   components: string[];
+  /** A likely transcription error the AI noticed in the lookup's line(s). */
+  subtitleFix: SubtitleFix | null;
   model: string;
   locale: string;
 }
@@ -108,7 +117,8 @@ Explain what the selected expression means in THIS specific context. Return a JS
 - part_of_speech: the part of speech in this context, in English (e.g. "verb", "noun", "adjective"); for multi-word expressions describe the role (e.g. "verb phrase").
 - explanation: 1–3 short sentences in ${targetLanguage}. Give the meaning in this context, then a natural ${targetLanguage} equivalent. Do not give unrelated dictionary senses.
 - usage_note: optional, 1 short sentence in ${targetLanguage}: a useful collocation or note on register/tone. Use an empty string if there is nothing worth adding.
-- components: the lemmas of the meaningful words in the expression, lowercase (e.g. "ran out of" → ["run", "out", "of"]; "running" → ["run"]).`;
+- components: the lemmas of the meaningful words in the expression, lowercase (e.g. "ran out of" → ["run", "out", "of"]; "running" → ["run"]).
+- subtitle_error and subtitle_correction: only when you are confident the subtitle line(s) with the bold words contain a transcription mistake, i.e. words that were clearly misheard or misspelled by the captioning (e.g. "liazes" for "liaises", "quin tilions" for "quintillions", "their" for "there"). Put the wrong words in subtitle_error, copied exactly as they appear in that line, consecutive and as few as possible, and what was actually said in subtitle_correction. Do not report punctuation, capitalization, filler words, the speaker's own grammar, or style. When the mistake is in the selected expression, still explain what was actually said. Otherwise use empty strings for both.`;
 }
 
 function coerceKind(kind: string, selectedText: string): LookupKind {
@@ -176,6 +186,10 @@ export async function lookupSelection(input: LookupInput): Promise<LookupResult>
     for (const word of getWordTokens(canonicalForm)) components.push(normalizeLemma(word));
   }
 
+  // Keep a subtitle fix only when its wrong words really are in the lookup's line(s).
+  const fix = cleanSubtitleFix(data.subtitle_error, data.subtitle_correction);
+  const subtitleFix = fix && locateSubtitleFix(segments, finalTokens, fix.wrong) ? fix : null;
+
   return {
     tokens: finalTokens,
     selectedText: final.selectedText,
@@ -190,6 +204,7 @@ export async function lookupSelection(input: LookupInput): Promise<LookupResult>
     explanation,
     usageNote: data.usage_note?.trim() || null,
     components,
+    subtitleFix,
     model,
     locale,
   };

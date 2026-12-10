@@ -416,6 +416,8 @@ export function useSubtitleLookup({
           ? (resolvedTokens.get(activeLookupId) ?? [])
           : [],
     ),
+    /** Where the open saved lookup's words are now. */
+    activeTokens: activeLookupId ? (resolvedTokens.get(activeLookupId) ?? []) : [],
     /** Line of the selection, or of the open saved lookup. */
     selectedLine:
       selection[0]?.s ??

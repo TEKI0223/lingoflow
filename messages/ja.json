@@ -182,7 +182,11 @@
     "subtitleAdded": "この語は追加したもの",
     "restoreWords": "元に戻す",
     "saveWords": "字幕を修正（Enter）",
-    "wordInputHint": "Enter で字幕を修正 · Esc でやめる"
+    "wordInputHint": "Enter で字幕を修正 · Esc でやめる",
+    "subtitleFix": "字幕の誤りかも：{wrong} → {correct}",
+    "applyFix": "こう直す",
+    "applyFixHint": "字幕を直接修正します（あとで元に戻せます）",
+    "dismissFix": "無視"
   },
   "dictionary": {
     "title": "ポケット辞書",

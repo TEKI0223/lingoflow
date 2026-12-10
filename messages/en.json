@@ -182,7 +182,11 @@
     "subtitleAdded": "These words were added",
     "restoreWords": "Restore",
     "saveWords": "Change subtitle (Enter)",
-    "wordInputHint": "Enter changes the subtitle · Esc leaves it"
+    "wordInputHint": "Enter changes the subtitle · Esc leaves it",
+    "subtitleFix": "Subtitle may be wrong: {wrong} → {correct}",
+    "applyFix": "Fix it",
+    "applyFixHint": "Changes the subtitle; you can restore the original words later",
+    "dismissFix": "Ignore"
   },
   "dictionary": {
     "title": "Pocket dictionary",
