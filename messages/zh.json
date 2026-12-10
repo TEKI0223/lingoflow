@@ -186,7 +186,10 @@
     "subtitleFix": "字幕可能有误：{wrong} → {correct}",
     "applyFix": "改成这样",
     "applyFixHint": "直接改字幕，之后可以恢复原词",
-    "dismissFix": "忽略"
+    "dismissFix": "忽略",
+    "requery": "重新查询",
+    "requeryHint": "用当前选的模型把这些词再查一次，新结果替换这条记录",
+    "confirmRequery": "会覆盖你改过的释义，再点一次"
   },
   "dictionary": {
     "title": "随手词典",

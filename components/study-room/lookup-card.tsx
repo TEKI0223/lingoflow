@@ -2,19 +2,25 @@
 
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Captions, Loader2, Pencil, Search, TextSelect, Trash2, Undo2, X } from 'lucide-react';
+import {
+  Captions,
+  Loader2,
+  Pencil,
+  RotateCw,
+  Search,
+  TextSelect,
+  Trash2,
+  Undo2,
+  X,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatTime } from '@/lib/utils/format';
 import { SubtitleChangeNote, SubtitleFixNote, SubtitleWordReplace } from './subtitle-word-replace';
 import type { SubtitleFixAction } from '@/hooks/use-subtitle-fix';
 import type { WordEdit } from '@/hooks/use-word-edit';
 import { LookupSelectionPanel } from './lookup-selection-panel';
-import {
-  LOOKUP_KINDS,
-  type LookupEditPayload,
-  type LookupKind,
-  type WordLookup,
-} from '@/types/lookup';
+import type { LookupEditPayload, WordLookup } from '@/types/lookup';
+import { LookupEditForm } from './lookup-edit-form';
 import type { LookupStatus } from '@/hooks/use-subtitle-lookup';
 
 interface LookupCardProps {
@@ -39,6 +45,8 @@ interface LookupCardProps {
   onSaveAdjust: () => Promise<void>;
   onRequeryAdjust: () => Promise<void>;
   onUndoCorrection: () => Promise<void>;
+  /** Looks the saved lookup's words up again; the new lookup replaces it. */
+  onRequery: () => Promise<void>;
   /** Opens the editor for the subtitle line the lookup is on. */
   onEditSubtitle: () => void;
   /** Set when the selection is one run of words on one line: replace just those words. */
@@ -47,8 +55,6 @@ interface LookupCardProps {
   subtitleFix: SubtitleFixAction | null;
 }
 
-const fieldClass =
-  'w-full rounded-md border border-white/20 bg-white/10 px-2 py-1.5 text-sm text-white placeholder:text-white/40 focus:border-indigo-300 focus:outline-none';
 const buttonClass =
   'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50';
 
@@ -72,6 +78,7 @@ export function LookupCard({
   onSaveAdjust,
   onRequeryAdjust,
   onUndoCorrection,
+  onRequery,
   onEditSubtitle,
   wordEdit,
   subtitleFix,
@@ -84,58 +91,32 @@ export function LookupCard({
   const [replacingKey, setReplacingKey] = useState<string | null>(null);
   const replacing = replacingKey === selectionKey;
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // A re-query of a hand-edited lookup replaces what the user wrote: ask first.
+  const [confirmRequery, setConfirmRequery] = useState(false);
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
-  const [draft, setDraft] = useState({
-    canonicalForm: '',
-    kind: 'word' as LookupKind,
-    partOfSpeech: '',
-    explanation: '',
-    usageNote: '',
-  });
-
   // Leave edit/delete state when a different lookup is shown.
   useEffect(() => {
     setEditing(false);
     setConfirmDelete(false);
+    setConfirmRequery(false);
     setLocalError(null);
   }, [lookup?.id]);
+
+  const handleRequery = () => {
+    if (lookup?.userEdited && !confirmRequery) {
+      setConfirmRequery(true);
+      return;
+    }
+    setConfirmRequery(false);
+    void onRequery();
+  };
 
   const editSubtitle = () => (wordEdit ? setReplacingKey(selectionKey) : onEditSubtitle());
 
   const startEdit = () => {
-    if (!lookup) return;
-    setDraft({
-      canonicalForm: lookup.canonicalForm,
-      kind: lookup.kind,
-      partOfSpeech: lookup.partOfSpeech ?? '',
-      explanation: lookup.explanation,
-      usageNote: lookup.usageNote ?? '',
-    });
     setLocalError(null);
     setEditing(true);
-  };
-
-  const saveEdit = async () => {
-    if (!lookup) return;
-    if (!draft.explanation.trim()) return setLocalError(t('explanationRequired'));
-    if (!draft.canonicalForm.trim()) return setLocalError(t('canonicalRequired'));
-    setBusy(true);
-    setLocalError(null);
-    try {
-      await onSave(lookup.id, {
-        canonicalForm: draft.canonicalForm,
-        kind: draft.kind,
-        partOfSpeech: draft.partOfSpeech,
-        explanation: draft.explanation,
-        usageNote: draft.usageNote,
-      });
-      setEditing(false);
-    } catch (err) {
-      setLocalError(`${t('saveFailed')}: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setBusy(false);
-    }
   };
 
   const handleDelete = async () => {
@@ -298,6 +279,11 @@ export function LookupCard({
               </button>
             </div>
           )}
+          {status === 'error' && error && (
+            <p className="rounded-md bg-red-500/20 px-2 py-1.5 text-xs text-red-100">
+              {t('failed')}: {error}
+            </p>
+          )}
           {subtitleFix && <SubtitleFixNote fix={subtitleFix} />}
           {wordEdit && <SubtitleChangeNote wordEdit={wordEdit} />}
           <p className="whitespace-pre-wrap leading-relaxed text-white/95">{lookup.explanation}</p>
@@ -325,6 +311,30 @@ export function LookupCard({
               {lookup.userEdited ? t('edited') : t('saved')}
               {lookup.model ? ` · ${lookup.model}` : ''}
             </span>
+            <button
+              type="button"
+              onClick={handleRequery}
+              onBlur={() => setConfirmRequery(false)}
+              disabled={busy || status === 'loading'}
+              title={t('requeryHint')}
+              className={cn(
+                'inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] transition-colors disabled:opacity-50',
+                confirmRequery
+                  ? 'bg-amber-500/80 text-white hover:bg-amber-500'
+                  : 'text-white/55 hover:bg-white/10 hover:text-white',
+              )}
+            >
+              {status === 'loading' ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <RotateCw className="h-3 w-3" />
+              )}
+              {status === 'loading'
+                ? t('loading')
+                : confirmRequery
+                  ? t('confirmRequery')
+                  : t('requery')}
+            </button>
             <div className="ml-auto flex items-center gap-1">
               <button
                 type="button"
@@ -380,83 +390,12 @@ export function LookupCard({
 
       {/* A saved lookup: edit mode. */}
       {lookup && editing && !adjusting && !replacing && (
-        <form
-          className="mt-2 space-y-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void saveEdit();
-          }}
-        >
-          <div className="grid grid-cols-[1fr_auto] gap-2">
-            <label className="space-y-1">
-              <span className="text-[11px] text-white/50">{t('canonicalForm')}</span>
-              <input
-                value={draft.canonicalForm}
-                onChange={(e) => setDraft((d) => ({ ...d, canonicalForm: e.target.value }))}
-                className={fieldClass}
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-[11px] text-white/50">{t('kind')}</span>
-              <select
-                value={draft.kind}
-                onChange={(e) => setDraft((d) => ({ ...d, kind: e.target.value as LookupKind }))}
-                className={cn(fieldClass, 'bg-black/60')}
-              >
-                {LOOKUP_KINDS.map((k) => (
-                  <option key={k} value={k}>
-                    {t(`kinds.${k}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <label className="block space-y-1">
-            <span className="text-[11px] text-white/50">{t('partOfSpeech')}</span>
-            <input
-              value={draft.partOfSpeech}
-              onChange={(e) => setDraft((d) => ({ ...d, partOfSpeech: e.target.value }))}
-              className={fieldClass}
-            />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-[11px] text-white/50">{t('explanation')}</span>
-            <textarea
-              value={draft.explanation}
-              onChange={(e) => setDraft((d) => ({ ...d, explanation: e.target.value }))}
-              rows={3}
-              autoFocus
-              className={cn(fieldClass, 'resize-y')}
-            />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-[11px] text-white/50">{t('usageNote')}</span>
-            <textarea
-              value={draft.usageNote}
-              onChange={(e) => setDraft((d) => ({ ...d, usageNote: e.target.value }))}
-              rows={2}
-              className={cn(fieldClass, 'resize-y')}
-            />
-          </label>
-          <div className="flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setEditing(false)}
-              disabled={busy}
-              className={cn(buttonClass, 'text-white/70 hover:bg-white/10')}
-            >
-              {t('cancel')}
-            </button>
-            <button
-              type="submit"
-              disabled={busy}
-              className={cn(buttonClass, 'bg-indigo-500 text-white hover:bg-indigo-400')}
-            >
-              {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {t('save')}
-            </button>
-          </div>
-        </form>
+        <LookupEditForm
+          key={lookup.id}
+          lookup={lookup}
+          onSave={(payload) => onSave(lookup.id, payload)}
+          onClose={() => setEditing(false)}
+        />
       )}
 
       {localError && (

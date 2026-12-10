@@ -301,6 +301,7 @@ export function WatchRoom({
         onSaveAdjust={lookup.saveAdjust}
         onRequeryAdjust={lookup.requeryAdjust}
         onUndoCorrection={lookup.undoCorrection}
+        onRequery={lookup.requery}
         onEditSubtitle={() => startLineEdit(lookup.selectedLine)}
         wordEdit={wordEdit}
         subtitleFix={subtitleFix}

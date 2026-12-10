@@ -186,7 +186,10 @@
     "subtitleFix": "字幕の誤りかも：{wrong} → {correct}",
     "applyFix": "こう直す",
     "applyFixHint": "字幕を直接修正します（あとで元に戻せます）",
-    "dismissFix": "無視"
+    "dismissFix": "無視",
+    "requery": "もう一度検索",
+    "requeryHint": "今のモデルでこの語をもう一度検索し、結果をこの記録と置き換えます",
+    "confirmRequery": "編集した説明が上書きされます。もう一度クリック"
   },
   "dictionary": {
     "title": "ポケット辞書",

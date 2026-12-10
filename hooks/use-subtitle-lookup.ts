@@ -284,12 +284,11 @@ export function useSubtitleLookup({
    * Looks up the selection. With `replaceId`, the new lookup takes the place
    * of that saved one (removed once the new one is saved).
    */
-  const runLookup = useCallback(
-    async (replaceId?: string) => {
-      if (selection.length === 0 || status === 'loading') return;
+  /** Looks `positions` up; with `replaceId`, the new lookup replaces that saved one. */
+  const lookUp = useCallback(
+    async (positions: TokenPosition[], requestedText: string, replaceId?: string) => {
+      if (positions.length === 0 || status === 'loading') return;
       const requestId = ++requestIdRef.current;
-      const positions = selection;
-      const requestedText = selectionText;
       setStatus('loading');
       setError(null);
       try {
@@ -321,8 +320,26 @@ export function useSubtitleLookup({
         setError(err instanceof Error ? err.message : String(err));
       }
     },
-    [locale, modelId, selection, selectionText, status, videoId],
+    [locale, modelId, status, videoId],
   );
+
+  /** Looks the selection up (replacing the lookup being adjusted, if any). */
+  const runLookup = useCallback(
+    (replaceId?: string) => lookUp(selection, selectionText, replaceId),
+    [lookUp, selection, selectionText],
+  );
+
+  /** Looks the open saved lookup's words up again; the new lookup replaces it. */
+  const requery = useCallback(async () => {
+    const active = lookups.find((l) => l.id === activeLookupId);
+    const tokens = activeLookupId ? resolvedTokens.get(activeLookupId) : undefined;
+    if (!active || !tokens?.length) return;
+    await lookUp(
+      tokens.map(({ s, w }) => ({ s, w })),
+      active.selectedText,
+      active.id,
+    );
+  }, [activeLookupId, lookUp, lookups, resolvedTokens]);
 
   const moveLookup = useCallback(async (id: string, positions: TokenPosition[]) => {
     const updated = await editLookup(id, { positions });
@@ -402,6 +419,7 @@ export function useSubtitleLookup({
     cancelAdjust,
     saveAdjust,
     requeryAdjust,
+    requery,
     undoCorrection,
     saveEdit,
     deleteActive,
