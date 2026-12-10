@@ -9,6 +9,8 @@ import type { LookupStatus } from '@/hooks/use-subtitle-lookup';
 import { SubtitleWordInput } from './subtitle-word-replace';
 import type { WordEdit } from '@/hooks/use-word-edit';
 import { MAX_QUESTION_LENGTH } from '@/types/lookup';
+import { useClaudeQuota } from '@/lib/ai/quota-store';
+import { ClaudeQuotaNote } from './claude-quota-note';
 
 interface LookupSelectionPanelProps {
   status: LookupStatus;
@@ -47,6 +49,8 @@ export function LookupSelectionPanel({
   const [typing, setTyping] = useState(false);
   const [asking, setAsking] = useState(false);
   const questionRef = useRef<HTMLInputElement>(null);
+  const quota = useClaudeQuota();
+  const usesClaude = MODEL_OPTIONS.find((m) => m.id === modelId)?.provider === 'claude-cli';
   return (
     <div className="mt-2 space-y-2">
       {status === 'loading' ? (
@@ -150,6 +154,7 @@ export function LookupSelectionPanel({
           </div>
         </>
       )}
+      {usesClaude && quota && <ClaudeQuotaNote quota={quota} className="justify-end" />}
     </div>
   );
 }

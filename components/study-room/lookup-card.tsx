@@ -23,6 +23,9 @@ import type { LookupEditPayload, WordLookup } from '@/types/lookup';
 import { LookupEditForm } from './lookup-edit-form';
 import { LookupBody } from './lookup-summary';
 import type { LookupStatus } from '@/hooks/use-subtitle-lookup';
+import { useClaudeQuota } from '@/lib/ai/quota-store';
+import { reportedWith } from '@/lib/ai/claude-quota';
+import { ClaudeQuotaNote } from './claude-quota-note';
 
 interface LookupCardProps {
   /** Text currently selected (shown before a lookup has been made). */
@@ -94,6 +97,7 @@ export function LookupCard({
   subtitleFix,
 }: LookupCardProps) {
   const t = useTranslations('lookup');
+  const quota = useClaudeQuota();
   const [editing, setEditing] = useState(false);
   // Typing what the selected subtitle words should be: for which selection it was opened, so a
   // different selection or lookup closes it.
@@ -384,6 +388,10 @@ export function LookupCard({
               </button>
             </div>
           </div>
+          {/* Right after a lookup: the subscription's usage that call reported. */}
+          {quota && reportedWith(quota, lookup.createdAt) && (
+            <ClaudeQuotaNote quota={quota} className="justify-end" />
+          )}
         </div>
       )}
 

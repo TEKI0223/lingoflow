@@ -1,3 +1,4 @@
+import { noteClaudeQuota } from '@/lib/ai/quota-store';
 import { emitLookupsChange } from '@/lib/dictionary/events';
 import type { TokenPosition } from '@/lib/utils/subtitle-tokens';
 import type {
@@ -9,6 +10,8 @@ import type {
 
 async function readJson<T>(res: Response, fallback: string): Promise<T> {
   const data = await res.json().catch(() => ({}));
+  // AI lookups also report the Claude subscription's usage, failed ones included.
+  noteClaudeQuota((data as { quota?: unknown }).quota);
   if (!res.ok) throw new Error((data as { error?: string }).error || fallback);
   return data as T;
 }

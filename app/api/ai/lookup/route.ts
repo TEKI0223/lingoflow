@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { AI_FEATURE_DISABLED_ERROR, AI_FEATURES } from '@/lib/ai/features';
 import { lookupSelection } from '@/lib/ai/lookup';
-import { ClaudeCliError } from '@/lib/ai/claude-cli';
+import { ClaudeCliError, getLatestClaudeQuota } from '@/lib/ai/claude-cli';
 import {
   createLookup,
   getVideoLookupContext,
@@ -74,13 +74,15 @@ export async function POST(request: Request) {
       single: preview || body.single === true,
     });
 
-    if (preview) return NextResponse.json({ preview: previewLookup(results[0]) });
+    // The subscription's usage after this call, shown on the lookup card.
+    const quota = getLatestClaudeQuota();
+    if (preview) return NextResponse.json({ preview: previewLookup(results[0]), quota });
     // One saved lookup per expression the AI explained (several when it split the selection).
     const lookups = [];
     for (const result of results) {
       lookups.push(await createLookup({ context, tokens: result.tokens, result }));
     }
-    return NextResponse.json({ lookups });
+    return NextResponse.json({ lookups, quota });
   } catch (error) {
     if (error instanceof LookupAuthError) {
       return NextResponse.json({ error: error.message }, { status: 401 });
@@ -88,7 +90,7 @@ export async function POST(request: Request) {
     const message = error instanceof Error ? error.message : 'Internal server error';
     console.error('[Lookup API] Error:', message);
     return NextResponse.json(
-      { error: message },
+      { error: message, quota: getLatestClaudeQuota() },
       { status: error instanceof ClaudeCliError ? 502 : 500 },
     );
   }

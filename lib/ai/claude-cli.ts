@@ -2,6 +2,7 @@ import 'server-only';
 
 import { spawn } from 'node:child_process';
 import os from 'node:os';
+import { parseCliStream, type ClaudeQuota } from './claude-quota';
 
 /**
  * Calls Claude through the locally installed Claude Code CLI (`claude -p`), so
@@ -39,6 +40,8 @@ export interface ClaudeCliResult {
   /** The full model name the CLI reports having used, e.g. "claude-sonnet-5-5". */
   model: string | null;
   durationMs: number | null;
+  /** The subscription's usage limits as of this call, when the CLI reported them. */
+  quota: ClaudeQuota | null;
 }
 
 interface CliJsonOutput {
@@ -48,6 +51,14 @@ interface CliJsonOutput {
   duration_ms?: number;
   modelUsage?: Record<string, { outputTokens?: number }>;
   subtype?: string;
+}
+
+// The usage the last call reported, so a page can show it without calling the CLI again.
+let latestQuota: ClaudeQuota | null = null;
+
+/** The subscription's usage as of the last Claude CLI call this server made, if any. */
+export function getLatestClaudeQuota(): ClaudeQuota | null {
+  return latestQuota;
 }
 
 export class ClaudeCliError extends Error {
@@ -91,8 +102,10 @@ function pickMainModel(usage: CliJsonOutput['modelUsage']): string | null {
 export async function runClaudeCli(options: ClaudeCliOptions): Promise<ClaudeCliResult> {
   const args = [
     '-p',
+    // Stream output (one JSON object per line) also carries the subscription's usage limits.
     '--output-format',
-    'json',
+    'stream-json',
+    '--verbose',
     '--model',
     options.model,
     // Keep each call lean: no tools, no settings/CLAUDE.md, no MCP servers,
@@ -141,8 +154,8 @@ export async function runClaudeCli(options: ClaudeCliOptions): Promise<ClaudeCli
     });
     child.on('close', (code) => {
       clearTimeout(timer);
-      // With --output-format json the CLI prints a JSON envelope even on most
-      // failures, so prefer parsing stdout over the exit code.
+      // The CLI prints its JSON result even on most failures, so prefer parsing
+      // stdout over the exit code.
       if (out.trim()) resolve(out);
       else reject(new ClaudeCliError(err.trim() || `Claude CLI exited with code ${code}`));
     });
@@ -150,12 +163,10 @@ export async function runClaudeCli(options: ClaudeCliOptions): Promise<ClaudeCli
     child.stdin.end(options.prompt);
   });
 
-  let parsed: CliJsonOutput;
-  try {
-    parsed = JSON.parse(stdout) as CliJsonOutput;
-  } catch {
-    throw new ClaudeCliError(`Unexpected Claude CLI output: ${stdout.slice(0, 300)}`);
-  }
+  const { result, quota } = parseCliStream(stdout);
+  if (quota) latestQuota = quota;
+  if (!result) throw new ClaudeCliError(`Unexpected Claude CLI output: ${stdout.slice(0, 300)}`);
+  const parsed = result as CliJsonOutput;
 
   if (parsed.is_error) {
     throw new ClaudeCliError(parsed.result || `Claude CLI error (${parsed.subtype ?? 'unknown'})`);
@@ -166,5 +177,6 @@ export async function runClaudeCli(options: ClaudeCliOptions): Promise<ClaudeCli
     structured: parsed.structured_output ?? null,
     model: pickMainModel(parsed.modelUsage),
     durationMs: parsed.duration_ms ?? null,
+    quota,
   };
 }
