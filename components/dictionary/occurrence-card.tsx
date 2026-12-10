@@ -7,7 +7,12 @@ import { cn } from '@/lib/utils';
 import { formatTime } from '@/lib/utils/format';
 import { editLookup, removeLookup } from '@/lib/api/lookups';
 import { normalizeText } from '@/lib/dictionary/entries';
-import { LOOKUP_KINDS, type DictionaryLookup, type LookupKind } from '@/types/lookup';
+import {
+  LOOKUP_KINDS,
+  MAX_QUESTION_LENGTH,
+  type DictionaryLookup,
+  type LookupKind,
+} from '@/types/lookup';
 
 interface OccurrenceCardProps {
   lookup: DictionaryLookup;
@@ -61,6 +66,7 @@ export function OccurrenceCard({ lookup, onJump }: OccurrenceCardProps) {
     partOfSpeech: '',
     explanation: '',
     usageNote: '',
+    question: '',
   });
 
   const startEdit = () => {
@@ -70,6 +76,7 @@ export function OccurrenceCard({ lookup, onJump }: OccurrenceCardProps) {
       partOfSpeech: lookup.partOfSpeech ?? '',
       explanation: lookup.explanation,
       usageNote: lookup.usageNote ?? '',
+      question: lookup.question ?? '',
     });
     setError(null);
     setEditing(true);
@@ -129,6 +136,14 @@ export function OccurrenceCard({ lookup, onJump }: OccurrenceCardProps) {
             <p className="text-xs text-muted-foreground">
               {showSelected && <span className="mr-2 font-medium">{lookup.selectedText}</span>}
               {lookup.partOfSpeech && <span className="italic">{lookup.partOfSpeech}</span>}
+            </p>
+          )}
+          {lookup.question && (
+            <p className="flex items-start gap-1.5 text-xs leading-relaxed text-sky-700 dark:text-sky-300">
+              <span className="mt-px shrink-0 rounded bg-sky-500/15 px-1 text-[10px] font-medium leading-4">
+                {tl('questionTag')}
+              </span>
+              <span className="min-w-0 whitespace-pre-wrap">{lookup.question}</span>
             </p>
           )}
           <p className="whitespace-pre-wrap text-sm leading-relaxed">{lookup.explanation}</p>
@@ -215,6 +230,16 @@ export function OccurrenceCard({ lookup, onJump }: OccurrenceCardProps) {
             <input
               value={draft.partOfSpeech}
               onChange={(e) => setDraft((d) => ({ ...d, partOfSpeech: e.target.value }))}
+              className={fieldClass}
+            />
+          </label>
+          <label className="block space-y-0.5">
+            <span className="text-[11px] text-muted-foreground">{tl('question')}</span>
+            <input
+              value={draft.question}
+              maxLength={MAX_QUESTION_LENGTH}
+              onChange={(e) => setDraft((d) => ({ ...d, question: e.target.value }))}
+              placeholder={tl('questionEmpty')}
               className={fieldClass}
             />
           </label>

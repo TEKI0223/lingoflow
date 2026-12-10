@@ -8,9 +8,6 @@ import { useSubtitleLookup } from '@/hooks/use-subtitle-lookup';
 import { useLineLoop } from '@/hooks/use-line-loop';
 import { useWatchShortcuts } from '@/hooks/use-watch-shortcuts';
 import { useLineEdit } from '@/hooks/use-line-edit';
-import { useWordEdit } from '@/hooks/use-word-edit';
-import { useSubtitleFix } from '@/hooks/use-subtitle-fix';
-import { useLookupRequery } from '@/hooks/use-lookup-requery';
 import { usePlaybackProgress } from '@/hooks/use-playback-progress';
 import { SubtitleUploadPanel } from '@/components/transcript/subtitle-upload-panel';
 import { VideoProgressLine } from '@/components/video/video-progress-line';
@@ -20,13 +17,11 @@ import { LogoutButton } from '@/components/layout/logout-button';
 import { ThemeSwitcher } from '@/components/layout/theme-switcher';
 import { VideoSessionHeader } from './video-session-header';
 import { SubtitleWordLine } from './subtitle-word-line';
-import { LookupCompare } from './lookup-compare';
+import { WatchLookupPanel } from './watch-lookup-panel';
 import { WatchSubtitleList } from './watch-subtitle-list';
 import { FeedbackBanner, type Feedback } from './feedback-banner';
 import { WatchLayoutToggle } from './watch-layout-toggle';
 import { SubtitleLineEditor } from './subtitle-line-editor';
-import { LookupCard } from './lookup-card';
-import { PriorLookupHint } from '@/components/dictionary/prior-lookup-hint';
 import { usePocketDictionary } from '@/components/dictionary/dictionary-provider';
 import { cn } from '@/lib/utils';
 import { formatTime } from '@/lib/utils/format';
@@ -275,53 +270,14 @@ export function WatchRoom({
       ),
   });
 
-  const wordEdit = useWordEdit({ lookup, segments: liveSegments, lineEdit });
-  const requery = useLookupRequery({ lookup, videoId, locale });
-  const subtitleFix = useSubtitleFix({ lookup, requery, segments: liveSegments, lineEdit });
-
   const lookupPanel = lookup.isOpen && (
-    <>
-      <PriorLookupHint
-        selectionText={lookup.selectionText}
-        activeLookup={lookup.activeLookup}
-        videoExtId={videoId}
-      />
-      {requery.preview && lookup.activeLookup ? (
-        <LookupCompare
-          original={lookup.activeLookup}
-          next={requery.preview}
-          subtitleFix={subtitleFix}
-          onAcceptNew={requery.acceptNew}
-          onKeepOriginal={requery.keepOriginal}
-          onClose={lookup.dismiss}
-        />
-      ) : (
-        <LookupCard
-          selectionText={lookup.selectionText}
-          lookup={lookup.activeLookup}
-          status={lookup.status}
-          error={lookup.error}
-          modelId={lookup.modelId}
-          onModelChange={lookup.setModelId}
-          onQuery={() => void lookup.runLookup()}
-          onClose={lookup.dismiss}
-          onSave={lookup.saveEdit}
-          onDelete={lookup.deleteActive}
-          adjusting={lookup.adjusting}
-          correctedFrom={lookup.correction?.originalText ?? null}
-          onStartAdjust={lookup.startAdjust}
-          onCancelAdjust={lookup.cancelAdjust}
-          onSaveAdjust={lookup.saveAdjust}
-          onRequeryAdjust={lookup.requeryAdjust}
-          onUndoCorrection={lookup.undoCorrection}
-          requery={requery}
-          onEditSubtitle={() => startLineEdit(lookup.selectedLine)}
-          wordEdit={wordEdit}
-          subtitleFix={subtitleFix}
-          onSeek={player.seekTo}
-        />
-      )}
-    </>
+    <WatchLookupPanel
+      lookup={lookup}
+      lineEdit={lineEdit}
+      segments={liveSegments}
+      videoId={videoId}
+      onSeek={player.seekTo}
+    />
   );
 
   // Theater fits the video to the window; list leaves room for the header and the lookup card.

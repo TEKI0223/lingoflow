@@ -193,7 +193,13 @@
     "compareNew": "New",
     "compareOriginal": "Current",
     "useNew": "Use this",
-    "keepOriginal": "Keep this"
+    "keepOriginal": "Keep this",
+    "question": "Question",
+    "questionTag": "Q",
+    "questionPlaceholder": "Anything specific you want to ask? (optional)",
+    "questionHint": "Enter looks it up with your question · Esc leaves the box",
+    "questionEmpty": "The question sent with the lookup (optional)",
+    "queryAsk": "Ask & look up"
   },
   "dictionary": {
     "title": "Pocket dictionary",

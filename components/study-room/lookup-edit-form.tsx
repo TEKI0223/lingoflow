@@ -6,6 +6,7 @@ import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   LOOKUP_KINDS,
+  MAX_QUESTION_LENGTH,
   type LookupEditPayload,
   type LookupKind,
   type WordLookup,
@@ -34,6 +35,7 @@ export function LookupEditForm({ lookup, onSave, onClose }: LookupEditFormProps)
     partOfSpeech: lookup.partOfSpeech ?? '',
     explanation: lookup.explanation,
     usageNote: lookup.usageNote ?? '',
+    question: lookup.question ?? '',
   });
 
   const saveEdit = async () => {
@@ -88,6 +90,16 @@ export function LookupEditForm({ lookup, onSave, onClose }: LookupEditFormProps)
           <input
             value={draft.partOfSpeech}
             onChange={(e) => setDraft((d) => ({ ...d, partOfSpeech: e.target.value }))}
+            className={fieldClass}
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className="text-[11px] text-white/50">{t('question')}</span>
+          <input
+            value={draft.question}
+            maxLength={MAX_QUESTION_LENGTH}
+            onChange={(e) => setDraft((d) => ({ ...d, question: e.target.value }))}
+            placeholder={t('questionEmpty')}
             className={fieldClass}
           />
         </label>

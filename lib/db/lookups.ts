@@ -16,6 +16,7 @@ import {
   type LookupEditPayload,
   type LookupKind,
   type LookupReplacement,
+  MAX_QUESTION_LENGTH,
   type WordLookup,
 } from '@/types/lookup';
 import { cleanSubtitleFix, type SubtitleFix } from '@/lib/utils/subtitle-fix';
@@ -39,6 +40,7 @@ const LOOKUP_COLUMNS = [
   'created_at',
   'vocabulary_id',
   'subtitle_fix',
+  'question',
 ];
 const SELECT_LOOKUP = LOOKUP_COLUMNS.map((c) => `l.${c}`).join(', ');
 
@@ -60,6 +62,7 @@ interface LookupRow {
   created_at: string;
   vocabulary_id: string | null;
   subtitle_fix: string | null;
+  question: string | null;
 }
 
 export interface VideoLookupContext {
@@ -89,6 +92,7 @@ function toWordLookup(row: LookupRow): WordLookup {
     userEdited: Boolean(row.user_edited),
     createdAt: row.created_at,
     subtitleFix: parseJson<SubtitleFix | null>(row.subtitle_fix, null),
+    question: row.question,
   };
 }
 
@@ -232,8 +236,8 @@ export async function createLookup(params: {
     `INSERT INTO user_lookups (
        id, user_id, video_id, transcript_id, vocabulary_id, selected_text, tokens, start_time,
        end_time, sentence, context_before, context_after, canonical_form, kind, part_of_speech,
-       explanation, usage_note, components, model, locale, subtitle_fix)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       explanation, usage_note, components, model, locale, subtitle_fix, question)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       userId,
@@ -256,6 +260,7 @@ export async function createLookup(params: {
       result.model,
       result.locale,
       result.subtitleFix ? toJson(result.subtitleFix) : null,
+      result.question,
     ],
   );
   const row = await getLookupRow(id, userId);
@@ -319,6 +324,9 @@ export async function updateLookup(id: string, payload: LookupEditPayload): Prom
   }
   if (payload.partOfSpeech !== undefined) {
     patch.part_of_speech = cleanText(payload.partOfSpeech, 80) || null;
+  }
+  if (payload.question !== undefined) {
+    patch.question = cleanText(payload.question, MAX_QUESTION_LENGTH) || null;
   }
   if (payload.positions !== undefined) {
     Object.assign(patch, await relocateLookup(id, payload.positions));
@@ -438,6 +446,7 @@ export function previewLookup(result: LookupResult): WordLookup {
     userEdited: false,
     createdAt: nowIso(),
     subtitleFix: result.subtitleFix,
+    question: result.question,
   };
 }
 

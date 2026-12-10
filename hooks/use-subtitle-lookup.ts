@@ -58,6 +58,10 @@ export function useSubtitleLookup({
 }: UseSubtitleLookupOptions) {
   const [lookups, setLookups] = useState<WordLookup[]>(initialLookups);
   const [selection, setSelection] = useState<TokenPosition[]>([]);
+  // A question typed in the card before looking the selection up (sent with the lookup).
+  const [question, setQuestion] = useState('');
+  // The question belongs to the selection: it goes when the selection does.
+  if (selection.length === 0 && question) setQuestion('');
   const [activeLookupId, setActiveLookupId] = useState<string | null>(null);
   const [status, setStatus] = useState<LookupStatus>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -280,19 +284,26 @@ export function useSubtitleLookup({
     [adjustingId, segments],
   );
 
-  /**
-   * Looks up the selection. With `replaceId`, the new lookup takes the place
-   * of that saved one (removed once the new one is saved).
-   */
   /** Looks `positions` up; with `replaceId`, the new lookup replaces that saved one. */
   const lookUp = useCallback(
-    async (positions: TokenPosition[], requestedText: string, replaceId?: string) => {
+    async (
+      positions: TokenPosition[],
+      requestedText: string,
+      options: { replaceId?: string; question?: string | null } = {},
+    ) => {
+      const { replaceId } = options;
       if (positions.length === 0 || status === 'loading') return;
       const requestId = ++requestIdRef.current;
       setStatus('loading');
       setError(null);
       try {
-        const lookup = await requestLookup({ videoId, positions, locale, modelId });
+        const lookup = await requestLookup({
+          videoId,
+          positions,
+          locale,
+          modelId,
+          question: options.question?.trim() || null,
+        });
         if (replaceId) {
           await removeLookup(replaceId).catch(() => undefined);
           setLookups((prev) => prev.filter((l) => l.id !== replaceId));
@@ -304,6 +315,7 @@ export function useSubtitleLookup({
         if (requestId !== requestIdRef.current) return;
         anchorRef.current = null;
         setSelection([]);
+        setQuestion('');
         setAdjustingId(null);
         setActiveLookupId(lookup.id);
         const requestedKeys = positions.map((p) => positionKey(p.s, p.w)).join(' ');
@@ -323,10 +335,10 @@ export function useSubtitleLookup({
     [locale, modelId, status, videoId],
   );
 
-  /** Looks the selection up (replacing the lookup being adjusted, if any). */
+  /** Looks the selection up, with the question typed in the card (if any). */
   const runLookup = useCallback(
-    (replaceId?: string) => lookUp(selection, selectionText, replaceId),
-    [lookUp, selection, selectionText],
+    () => lookUp(selection, selectionText, { question }),
+    [lookUp, question, selection, selectionText],
   );
 
   const moveLookup = useCallback(async (id: string, positions: TokenPosition[]) => {
@@ -359,11 +371,15 @@ export function useSubtitleLookup({
     setSelection([]);
   }, [adjustingId, moveLookup, selection]);
 
-  /** Look the adjusted words up again; the new lookup replaces the old one. */
+  /** Look the adjusted words up again (with the same question); the new lookup replaces the old one. */
   const requeryAdjust = useCallback(async () => {
     if (!adjustingId || selection.length === 0) return;
-    await runLookup(adjustingId);
-  }, [adjustingId, runLookup, selection.length]);
+    const adjusted = lookups.find((l) => l.id === adjustingId);
+    await lookUp(selection, selectionText, {
+      replaceId: adjustingId,
+      question: adjusted?.question,
+    });
+  }, [adjustingId, lookUp, lookups, selection, selectionText]);
 
   /** Put an AI-corrected lookup back on the words the user had selected. */
   const undoCorrection = useCallback(async () => {
@@ -406,6 +422,8 @@ export function useSubtitleLookup({
     onWordPointerDown,
     onWordPointerEnter,
     runLookup,
+    question,
+    setQuestion,
     adjusting: adjustingId !== null,
     correction: correction && correction.lookupId === activeLookupId ? correction : null,
     startAdjust,

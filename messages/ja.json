@@ -193,7 +193,13 @@
     "compareNew": "新しい結果",
     "compareOriginal": "今の記録",
     "useNew": "これを使う",
-    "keepOriginal": "これを残す"
+    "keepOriginal": "これを残す",
+    "question": "質問",
+    "questionTag": "問",
+    "questionPlaceholder": "具体的に聞きたいことは？（任意）",
+    "questionHint": "Enter で質問付きで検索 · Esc で入力をやめる",
+    "questionEmpty": "検索時に付けた質問（空欄可）",
+    "queryAsk": "質問して検索"
   },
   "dictionary": {
     "title": "ポケット辞書",

@@ -33,6 +33,8 @@ interface LookupCardProps {
   modelId: string;
   onModelChange: (id: string) => void;
   onQuery: () => void;
+  question: string;
+  onQuestionChange: (question: string) => void;
   onClose: () => void;
   onSave: (id: string, payload: LookupEditPayload) => Promise<unknown>;
   onDelete: () => Promise<void>;
@@ -68,6 +70,8 @@ export function LookupCard({
   modelId,
   onModelChange,
   onQuery,
+  question,
+  onQuestionChange,
   onClose,
   onSave,
   onDelete,
@@ -195,6 +199,8 @@ export function LookupCard({
           modelId={modelId}
           onModelChange={onModelChange}
           onQuery={onQuery}
+          question={question}
+          onQuestionChange={onQuestionChange}
           onClose={onClose}
           onEditSubtitle={onEditSubtitle}
           wordEdit={wordEdit}

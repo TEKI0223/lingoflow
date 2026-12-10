@@ -5,7 +5,7 @@ import { getLemmaCandidates, normalizeLemma } from '@/lib/lexicon/lemma';
 import { alignExpression, describeSelection } from '@/lib/utils/selection-context';
 import { getWordTokens, normalizeToken, type SelectedToken } from '@/lib/utils/subtitle-tokens';
 import { cleanSubtitleFix, locateSubtitleFix, type SubtitleFix } from '@/lib/utils/subtitle-fix';
-import { LOOKUP_KINDS, type LookupKind } from '@/types/lookup';
+import { LOOKUP_KINDS, MAX_QUESTION_LENGTH, type LookupKind } from '@/types/lookup';
 import type { TranscriptSegment } from '@/types/transcript';
 
 const LANGUAGE_NAMES: Record<string, string> = {
@@ -60,6 +60,8 @@ export interface LookupInput {
   channelName?: string | null;
   locale?: string;
   modelId?: string;
+  /** The learner's own question about the selection; the explanation answers it. */
+  question?: string | null;
 }
 
 export interface LookupResult {
@@ -79,6 +81,7 @@ export interface LookupResult {
   components: string[];
   /** A likely transcription error the AI noticed in the lookup's line(s). */
   subtitleFix: SubtitleFix | null;
+  question: string | null;
   model: string;
   locale: string;
 }
@@ -91,6 +94,7 @@ function buildPrompt(params: {
   lemmaHints: string[];
   videoTitle?: string | null;
   channelName?: string | null;
+  question: string | null;
 }): string {
   const lines: string[] = [];
   if (params.videoTitle) lines.push(`Video title: ${params.videoTitle}`);
@@ -104,6 +108,7 @@ function buildPrompt(params: {
   if (params.lemmaHints.length) {
     lines.push(`Dictionary lemma candidates: ${params.lemmaHints.join('; ')}`);
   }
+  if (params.question) lines.push('', `The learner's question: ${params.question}`);
   return lines.join('\n');
 }
 
@@ -115,7 +120,7 @@ Explain what the selected expression means in THIS specific context. Return a JS
 - canonical_form: the dictionary form of the expression. For a single word, its lemma ("ran" → "run", "companies" → "company", "better" → "good" only if it is the comparative of good here). For a multi-word expression, its base form ("ran out of" → "run out of", "kicked the bucket" → "kick the bucket"). Lowercase unless it is a proper noun. When dictionary lemma candidates are given, pick the one that fits the context.
 - kind: "word" for a single word; "phrasal_verb" for verb + particle(s); "idiom" for a fixed expression whose meaning is not literal; "phrase" for any other multi-word collocation.
 - part_of_speech: the part of speech in this context, in English (e.g. "verb", "noun", "adjective"); for multi-word expressions describe the role (e.g. "verb phrase").
-- explanation: 1–3 short sentences in ${targetLanguage}. Give the meaning in this context, then a natural ${targetLanguage} equivalent. Do not give unrelated dictionary senses.
+- explanation: 1–3 short sentences in ${targetLanguage}. Give the meaning in this context, then a natural ${targetLanguage} equivalent. Do not give unrelated dictionary senses. If the learner asked a question, the explanation must also answer it directly and specifically (it may then run to about 5 sentences); stay on this context.
 - usage_note: optional, 1 short sentence in ${targetLanguage}: a useful collocation or note on register/tone. Use an empty string if there is nothing worth adding.
 - components: the lemmas of the meaningful words in the expression, lowercase (e.g. "ran out of" → ["run", "out", "of"]; "running" → ["run"]).
 - subtitle_error and subtitle_correction: only when you are confident the subtitle line(s) with the bold words contain a transcription mistake, i.e. words that were clearly misheard or misspelled by the captioning (e.g. "liazes" for "liaises", "quin tilions" for "quintillions", "their" for "there"). Put the wrong words in subtitle_error, copied exactly as they appear in that line, consecutive and as few as possible, and what was actually said in subtitle_correction. Do not report punctuation, capitalization, filler words, the speaker's own grammar, or style. When the mistake is in the selected expression, still explain what was actually said. Otherwise use empty strings for both.`;
@@ -136,6 +141,7 @@ export async function lookupSelection(input: LookupInput): Promise<LookupResult>
   const selection = describeSelection(segments, tokens);
   const { selectedText } = selection;
 
+  const question = input.question?.trim().slice(0, MAX_QUESTION_LENGTH) || null;
   const lemmaHints = tokens
     .map((tok) => normalizeToken(tok.t))
     .filter((word, i, all) => word && all.indexOf(word) === i)
@@ -154,6 +160,7 @@ export async function lookupSelection(input: LookupInput): Promise<LookupResult>
       lemmaHints,
       videoTitle: input.videoTitle,
       channelName: input.channelName,
+      question,
     }),
     {
       modelId: input.modelId,
@@ -205,6 +212,7 @@ export async function lookupSelection(input: LookupInput): Promise<LookupResult>
     usageNote: data.usage_note?.trim() || null,
     components,
     subtitleFix,
+    question,
     model,
     locale,
   };

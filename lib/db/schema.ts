@@ -179,4 +179,10 @@ export const MIGRATIONS: Migration[] = [
     // Cleared when the user dismisses it; hidden once the wrong words are gone from the line.
     statements: [`ALTER TABLE user_lookups ADD COLUMN subtitle_fix TEXT`],
   },
+  {
+    version: 4,
+    name: 'question asked with a lookup',
+    // The learner's own question sent with the lookup; the explanation answers it.
+    statements: [`ALTER TABLE user_lookups ADD COLUMN question TEXT`],
+  },
 ];

@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { cn } from '@/lib/utils';
 import type { WordLookup } from '@/types/lookup';
 
 /** A lookup's words with its dictionary form, kind and part of speech. */
@@ -25,11 +26,27 @@ export function LookupHeading({ lookup }: { lookup: WordLookup }) {
   );
 }
 
-/** A lookup's explanation, usage note and word forms. */
+/** The question the learner asked with the lookup, marked as theirs. */
+export function LookupQuestion({ question, className }: { question: string; className?: string }) {
+  const t = useTranslations('lookup');
+  return (
+    <p
+      className={cn('flex items-start gap-1.5 text-xs leading-relaxed text-sky-100/90', className)}
+    >
+      <span className="mt-px shrink-0 rounded bg-sky-500/25 px-1 text-[10px] font-medium leading-4 text-sky-200">
+        {t('questionTag')}
+      </span>
+      <span className="min-w-0 whitespace-pre-wrap">{question}</span>
+    </p>
+  );
+}
+
+/** A lookup's question, explanation, usage note and word forms. */
 export function LookupBody({ lookup }: { lookup: WordLookup }) {
   const t = useTranslations('lookup');
   return (
     <>
+      {lookup.question && <LookupQuestion question={lookup.question} />}
       <p className="whitespace-pre-wrap leading-relaxed text-white/95">{lookup.explanation}</p>
       {lookup.usageNote && (
         <p className="whitespace-pre-wrap text-xs leading-relaxed text-white/70">

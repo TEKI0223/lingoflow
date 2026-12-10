@@ -193,7 +193,13 @@
     "compareNew": "新结果",
     "compareOriginal": "原来的",
     "useNew": "用这个",
-    "keepOriginal": "保留这个"
+    "keepOriginal": "保留这个",
+    "question": "问题",
+    "questionTag": "问",
+    "questionPlaceholder": "有什么具体想问的？（可选）",
+    "questionHint": "Enter 带着问题查询 · Esc 退出输入",
+    "questionEmpty": "查询时附带的问题（可留空）",
+    "queryAsk": "带着问题查"
   },
   "dictionary": {
     "title": "随手词典",

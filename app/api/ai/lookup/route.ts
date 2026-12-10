@@ -25,6 +25,7 @@ export async function POST(request: Request) {
       positions?: unknown;
       locale?: unknown;
       modelId?: unknown;
+      question?: unknown;
       /** false: return the result for comparison without saving it (re-query). */
       save?: unknown;
     };
@@ -66,6 +67,7 @@ export async function POST(request: Request) {
       channelName: context.channelName,
       locale: typeof body.locale === 'string' ? body.locale : 'zh',
       modelId: typeof body.modelId === 'string' ? body.modelId : undefined,
+      question: typeof body.question === 'string' ? body.question : null,
     });
 
     if (body.save === false) return NextResponse.json({ preview: previewLookup(result) });

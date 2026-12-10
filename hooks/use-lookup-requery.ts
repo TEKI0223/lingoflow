@@ -52,7 +52,13 @@ export function useLookupRequery({ lookup, videoId, locale }: UseLookupRequeryOp
     setLoading(true);
     setError(null);
     try {
-      const result = await previewLookup({ videoId, positions, locale, modelId });
+      const result = await previewLookup({
+        videoId,
+        positions,
+        locale,
+        modelId,
+        question: activeLookup.question,
+      });
       if (activeIdRef.current !== forId) return;
       setPreview({
         forId,

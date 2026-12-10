@@ -18,6 +18,7 @@ export async function requestLookup(params: {
   positions: TokenPosition[];
   locale: string;
   modelId?: string;
+  question?: string | null;
 }): Promise<WordLookup> {
   const res = await fetch('/api/ai/lookup', {
     method: 'POST',
@@ -35,6 +36,7 @@ export async function previewLookup(params: {
   positions: TokenPosition[];
   locale: string;
   modelId?: string;
+  question?: string | null;
 }): Promise<WordLookup> {
   const res = await fetch('/api/ai/lookup', {
     method: 'POST',

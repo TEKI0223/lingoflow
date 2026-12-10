@@ -29,7 +29,12 @@ export interface WordLookup {
   createdAt: string;
   /** A likely transcription error the AI noticed in this line, until applied or dismissed. */
   subtitleFix: SubtitleFix | null;
+  /** The learner's question sent with the lookup (the explanation answers it). */
+  question: string | null;
 }
+
+/** Longest question that can be sent with a lookup. */
+export const MAX_QUESTION_LENGTH = 300;
 
 export interface LookupEditPayload {
   canonicalForm?: string;
@@ -37,6 +42,7 @@ export interface LookupEditPayload {
   partOfSpeech?: string | null;
   explanation?: string;
   usageNote?: string | null;
+  question?: string | null;
   /** Moves the lookup onto other words in the transcript (the explanation is kept). */
   positions?: TokenPosition[];
   /** Sets the suggested subtitle fix, or clears it with null (not counted as an edit). */

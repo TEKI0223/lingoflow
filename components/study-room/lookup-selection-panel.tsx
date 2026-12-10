@@ -1,13 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Captions, Loader2, Rows3, Search } from 'lucide-react';
+import { Captions, Loader2, MessageCircleQuestion, Rows3, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MODEL_OPTIONS } from '@/lib/ai/models';
 import type { LookupStatus } from '@/hooks/use-subtitle-lookup';
 import { SubtitleWordInput } from './subtitle-word-replace';
 import type { WordEdit } from '@/hooks/use-word-edit';
+import { MAX_QUESTION_LENGTH } from '@/types/lookup';
 
 interface LookupSelectionPanelProps {
   status: LookupStatus;
@@ -15,6 +16,9 @@ interface LookupSelectionPanelProps {
   modelId: string;
   onModelChange: (id: string) => void;
   onQuery: () => void;
+  /** A question sent with the lookup (optional); the explanation answers it. */
+  question: string;
+  onQuestionChange: (question: string) => void;
   onClose: () => void;
   /** Opens the whole-line editor. */
   onEditSubtitle: () => void;
@@ -32,6 +36,8 @@ export function LookupSelectionPanel({
   modelId,
   onModelChange,
   onQuery,
+  question,
+  onQuestionChange,
   onClose,
   onEditSubtitle,
   wordEdit,
@@ -39,6 +45,8 @@ export function LookupSelectionPanel({
   const t = useTranslations('lookup');
   // While the words input has focus, Enter saves the words, so "Look up" is greyed out.
   const [typing, setTyping] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const questionRef = useRef<HTMLInputElement>(null);
   return (
     <div className="mt-2 space-y-2">
       {status === 'loading' ? (
@@ -60,14 +68,40 @@ export function LookupSelectionPanel({
               onFocusChange={setTyping}
             />
           )}
-          {/* Both hints share one cell, so the card keeps its height when the input takes focus. */}
+          <div className="flex items-center gap-1.5">
+            <MessageCircleQuestion className="h-3.5 w-3.5 shrink-0 text-sky-300/80" />
+            <input
+              ref={questionRef}
+              value={question}
+              maxLength={MAX_QUESTION_LENGTH}
+              onChange={(e) => onQuestionChange(e.target.value)}
+              onFocus={() => setAsking(true)}
+              onBlur={() => setAsking(false)}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return;
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  onQuery();
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  questionRef.current?.blur();
+                }
+              }}
+              aria-label={t('question')}
+              placeholder={t('questionPlaceholder')}
+              className="min-w-0 flex-1 rounded-md border border-white/15 bg-white/5 px-2 py-1 text-sm text-white placeholder:text-white/35 focus:border-sky-300 focus:outline-none"
+            />
+          </div>
+          {/* The hints share one cell, so the card keeps its height when an input takes focus. */}
           <div className="grid text-xs text-white/50">
-            <p className={cn('[grid-area:1/1]', typing && 'invisible')}>
+            <p className={cn('[grid-area:1/1]', (typing || asking) && 'invisible')}>
               {t('selectionHint')} · {t('keysHint')}
             </p>
             {wordEdit && (
               <p className={cn('[grid-area:1/1]', !typing && 'invisible')}>{t('wordInputHint')}</p>
             )}
+            <p className={cn('[grid-area:1/1]', !asking && 'invisible')}>{t('questionHint')}</p>
           </div>
           <div className="flex items-center gap-2 whitespace-nowrap">
             <button
@@ -81,7 +115,7 @@ export function LookupSelectionPanel({
               )}
             >
               <Search className="h-3.5 w-3.5" />
-              {status === 'error' ? t('retry') : t('query')}
+              {status === 'error' ? t('retry') : question.trim() ? t('queryAsk') : t('query')}
             </button>
             <button
               type="button"
