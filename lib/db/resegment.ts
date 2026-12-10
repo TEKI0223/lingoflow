@@ -1,6 +1,8 @@
 import 'server-only';
 
-import { getDbAccess } from '@/lib/supabase/access';
+import type { InStatement } from '@libsql/client';
+import { getCurrentUserId } from '@/lib/auth/current-user';
+import { nowIso, parseJson, queryAll, queryOne, runBatch, toJson } from '@/lib/db/client';
 import { fetchSubtitles } from '@/lib/services/subtitle-fetcher';
 import { buildPositionMapper } from '@/lib/utils/position-mapper';
 import type { SelectedToken } from '@/lib/utils/subtitle-tokens';
@@ -32,48 +34,51 @@ export interface ResegmentResult {
  * word positions (CC selections and lookups) onto the new segments.
  */
 export async function resegmentYouTubeTranscript(videoExtId: string): Promise<ResegmentResult> {
-  const access = await getDbAccess();
-  if (!access?.userId) throw new ResegmentError('unauthorized');
-  const { db, userId } = access;
+  const userId = await getCurrentUserId();
+  if (!userId) throw new ResegmentError('unauthorized');
 
-  const { data: video } = await db
-    .from('videos')
-    .select('id, source_type')
-    .eq('video_ext_id', videoExtId)
-    .maybeSingle();
+  const video = await queryOne<{ id: string; source_type: string }>(
+    'SELECT id, source_type FROM videos WHERE video_ext_id = ? LIMIT 1',
+    [videoExtId],
+  );
   if (!video) throw new ResegmentError('not_found');
   if (video.source_type !== 'youtube') throw new ResegmentError('unsupported');
 
-  const { data: transcript } = await db
-    .from('transcripts')
-    .select('id, segments, quality, words')
-    .eq('video_id', video.id)
-    .eq('language', 'en')
-    .maybeSingle();
+  const transcript = await queryOne<{
+    id: string;
+    segments: string;
+    quality: string | null;
+    words: string | null;
+  }>(
+    `SELECT id, segments, quality, words FROM transcripts WHERE video_id = ? AND language = 'en'`,
+    [video.id],
+  );
   if (!transcript) throw new ResegmentError('not_found');
 
-  let words: TimedWord[] = decodeWords(transcript.words);
+  let words: TimedWord[] = decodeWords(parseJson<unknown>(transcript.words, null));
   if (words.length === 0) {
     const fetched = await fetchSubtitles('youtube', videoExtId, 'en');
     words = fetched.words ?? [];
   }
   if (words.length === 0) throw new ResegmentError('no_word_timings');
 
-  const oldSegments = (transcript.segments ?? []) as TranscriptSegment[];
+  const oldSegments = parseJson<TranscriptSegment[]>(transcript.segments, []);
   const segments = segmentWords(words);
   if (segments.length === 0) throw new ResegmentError('no_word_timings');
   const mapPosition = buildPositionMapper(oldSegments, segments);
 
   // Work out every position change before writing anything.
-  const { data: selectionRows } = await db
-    .from('user_annotations')
-    .select('id, segment_index, start_word_index, end_word_index')
-    .eq('user_id', userId)
-    .eq('transcript_id', transcript.id)
-    .eq('source_mode', 'cc')
-    .not('segment_index', 'is', null)
-    .not('start_word_index', 'is', null)
-    .not('end_word_index', 'is', null);
+  const selectionRows = await queryAll<{
+    id: string;
+    segment_index: number;
+    start_word_index: number;
+    end_word_index: number;
+  }>(
+    `SELECT id, segment_index, start_word_index, end_word_index FROM user_annotations
+     WHERE user_id = ? AND transcript_id = ? AND source_mode = 'cc'
+       AND segment_index IS NOT NULL AND start_word_index IS NOT NULL AND end_word_index IS NOT NULL`,
+    [userId, transcript.id],
+  );
 
   const selectionUpdates: {
     id: string;
@@ -81,7 +86,7 @@ export async function resegmentYouTubeTranscript(videoExtId: string): Promise<Re
     start_word_index: number | null;
     end_word_index: number | null;
   }[] = [];
-  for (const row of selectionRows ?? []) {
+  for (const row of selectionRows) {
     const start = mapPosition({ s: row.segment_index, w: row.start_word_index });
     const end = mapPosition({ s: row.segment_index, w: row.end_word_index });
     const span = row.end_word_index - row.start_word_index;
@@ -105,15 +110,14 @@ export async function resegmentYouTubeTranscript(videoExtId: string): Promise<Re
     }
   }
 
-  const { data: lookupRows } = await db
-    .from('user_lookups')
-    .select('id, tokens')
-    .eq('user_id', userId)
-    .eq('transcript_id', transcript.id);
+  const lookupRows = await queryAll<{ id: string; tokens: string }>(
+    'SELECT id, tokens FROM user_lookups WHERE user_id = ? AND transcript_id = ?',
+    [userId, transcript.id],
+  );
 
   const lookupUpdates: { id: string; tokens: SelectedToken[] }[] = [];
-  for (const row of lookupRows ?? []) {
-    const tokens = (row.tokens ?? []) as SelectedToken[];
+  for (const row of lookupRows) {
+    const tokens = parseJson<SelectedToken[]>(row.tokens, []);
     const moved = tokens.map((tok) => {
       const pos = mapPosition(tok);
       return pos ? { ...pos, t: tok.t } : null;
@@ -124,30 +128,25 @@ export async function resegmentYouTubeTranscript(videoExtId: string): Promise<Re
     }
   }
 
-  const { error: updateError } = await db
-    .from('transcripts')
-    .update({
-      segments,
-      words: encodeWords(words),
-      quality: 'subtitle-aligned',
-      status: 'completed',
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', transcript.id);
-  if (updateError) throw new Error(`Failed to save transcript: ${updateError.message}`);
-
-  for (const update of selectionUpdates) {
-    const { id, ...fields } = update;
-    const { error } = await db.from('user_annotations').update(fields).eq('id', id);
-    if (error) console.error('[Resegment] Failed to move selection', id, error.message);
-  }
-  for (const update of lookupUpdates) {
-    const { error } = await db
-      .from('user_lookups')
-      .update({ tokens: update.tokens })
-      .eq('id', update.id);
-    if (error) console.error('[Resegment] Failed to move lookup', update.id, error.message);
-  }
+  // The transcript and every moved position change together, or not at all.
+  const statements: InStatement[] = [
+    {
+      sql: `UPDATE transcripts
+            SET segments = ?, words = ?, quality = 'subtitle-aligned', status = 'completed', updated_at = ?
+            WHERE id = ?`,
+      args: [toJson(segments), toJson(encodeWords(words)), nowIso(), transcript.id],
+    },
+    ...selectionUpdates.map((u) => ({
+      sql: `UPDATE user_annotations
+            SET segment_index = ?, start_word_index = ?, end_word_index = ? WHERE id = ?`,
+      args: [u.segment_index, u.start_word_index, u.end_word_index, u.id],
+    })),
+    ...lookupUpdates.map((u) => ({
+      sql: 'UPDATE user_lookups SET tokens = ? WHERE id = ?',
+      args: [toJson(u.tokens), u.id],
+    })),
+  ];
+  await runBatch(statements);
 
   return {
     segments,

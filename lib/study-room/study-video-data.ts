@@ -3,7 +3,7 @@ import 'server-only';
 import { notFound, redirect } from 'next/navigation';
 import { runTranscriptionPipeline } from '@/lib/pipeline/transcription-pipeline';
 import { fetchVideoMeta, type VideoMeta } from '@/lib/utils/video-meta';
-import { createClient } from '@/lib/supabase/server';
+import { parseJson, queryOne } from '@/lib/db/client';
 import { getUserDictationByVideoId } from '@/lib/db/dictations';
 import {
   getSavedCcSelectionsForTranscript,
@@ -52,13 +52,11 @@ async function getVideoFromDB(videoExtId: string): Promise<{
   dictationHtml: string | null;
 }> {
   try {
-    const supabase = await createClient();
-
-    const { data: video } = await supabase
-      .from('videos')
-      .select('id, url, source_type, title, channel_name, thumbnail_url, duration')
-      .eq('video_ext_id', videoExtId)
-      .single();
+    const video = await queryOne<DBVideo>(
+      `SELECT id, url, source_type, title, channel_name, thumbnail_url, duration
+       FROM videos WHERE video_ext_id = ? LIMIT 1`,
+      [videoExtId],
+    );
 
     if (!video) {
       return {
@@ -70,13 +68,11 @@ async function getVideoFromDB(videoExtId: string): Promise<{
       };
     }
 
-    const { data: transcript } = await supabase
-      .from('transcripts')
-      .select('id, segments, quality')
-      .eq('video_id', video.id)
-      .eq('language', 'en')
-      .eq('status', 'completed')
-      .single();
+    const transcript = await queryOne<{ id: string; segments: string; quality: string }>(
+      `SELECT id, segments, quality FROM transcripts
+       WHERE video_id = ? AND language = 'en' AND status = 'completed'`,
+      [video.id],
+    );
 
     const definitions = transcript ? await getSavedVocabularyForTranscript(transcript.id) : {};
     const ccSelections = transcript ? await getSavedCcSelectionsForTranscript(transcript.id) : [];
@@ -90,12 +86,13 @@ async function getVideoFromDB(videoExtId: string): Promise<{
       transcript: transcript
         ? {
             id: transcript.id,
-            segments: transcript.segments as TranscriptSegment[],
+            segments: parseJson<TranscriptSegment[]>(transcript.segments, []),
             quality: transcript.quality as TranscriptSource,
           }
         : null,
     };
-  } catch {
+  } catch (err) {
+    console.error('[Study data] Failed to load video from DB:', err);
     return {
       video: null,
       transcript: null,

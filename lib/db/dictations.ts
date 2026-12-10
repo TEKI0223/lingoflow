@@ -1,5 +1,8 @@
+import 'server-only';
+
 import type { TranscriptSegment } from '@/types/transcript';
-import { getDbAccess } from '@/lib/supabase/access';
+import { getCurrentUserId } from '@/lib/auth/current-user';
+import { newId, nowIso, parseJson, queryOne, run, toJson } from '@/lib/db/client';
 
 export interface UserDictation {
   id: string;
@@ -19,79 +22,75 @@ export async function getUserDictationByVideoId(
   videoId: string,
   language = 'en',
 ): Promise<UserDictation | null> {
-  const access = await getDbAccess();
-  if (!access?.userId) return null;
+  const userId = await getCurrentUserId();
+  if (!userId) return null;
 
-  const { db, userId } = access;
-  const { data, error } = await db
-    .from('user_dictations')
-    .select('id, content_html, content_text, segments')
-    .eq('user_id', userId)
-    .eq('video_id', videoId)
-    .eq('language', language)
-    .maybeSingle();
-
-  if (error || !data) {
-    if (error) {
-      console.error('[DB: Dictation] Failed to fetch user dictation:', error);
-    }
+  try {
+    const row = await queryOne<{
+      id: string;
+      content_html: string | null;
+      content_text: string | null;
+      segments: string;
+    }>(
+      `SELECT id, content_html, content_text, segments FROM user_dictations
+       WHERE user_id = ? AND video_id = ? AND language = ?`,
+      [userId, videoId, language],
+    );
+    if (!row) return null;
+    return { ...row, segments: parseJson<TranscriptSegment[]>(row.segments, []) };
+  } catch (err) {
+    console.error('[DB: Dictation] Failed to fetch user dictation:', err);
     return null;
   }
-
-  return {
-    id: data.id,
-    content_html: data.content_html,
-    content_text: data.content_text,
-    segments: data.segments as TranscriptSegment[],
-  };
 }
 
 export async function saveUserDictation(input: SaveUserDictationInput): Promise<void> {
-  const access = await getDbAccess();
-  if (!access?.userId) {
-    console.warn('[DB: Dictation] Skipping save because there is no authenticated user.');
+  const userId = await getCurrentUserId();
+  if (!userId) {
+    console.warn('[DB: Dictation] Skipping save because no user is selected.');
     return;
   }
-
-  const { db, userId } = access;
   const language = input.language ?? 'en';
 
-  const { data: video, error: videoErr } = await db
-    .from('videos')
-    .select('id, transcripts(id)')
-    .eq('video_ext_id', input.videoExtId)
-    .single();
+  try {
+    const video = await queryOne<{ id: string; transcript_id: string | null }>(
+      `SELECT v.id, (SELECT t.id FROM transcripts t WHERE t.video_id = v.id LIMIT 1) AS transcript_id
+       FROM videos v WHERE v.video_ext_id = ? LIMIT 1`,
+      [input.videoExtId],
+    );
+    if (!video) {
+      console.error('[DB: Dictation] No video for dictation save:', input.videoExtId);
+      return;
+    }
 
-  if (videoErr || !video?.id) {
-    console.error('[DB: Dictation] Failed to find video for dictation save:', videoErr);
-    return;
-  }
+    const contentText = input.segments
+      .map((segment) => segment.text)
+      .join('\n')
+      .trim();
 
-  const sourceTranscriptId =
-    Array.isArray(video.transcripts) && video.transcripts.length > 0
-      ? video.transcripts[0].id
-      : null;
-
-  const contentText = input.segments
-    .map((segment) => segment.text)
-    .join('\n')
-    .trim();
-
-  const { error } = await db.from('user_dictations').upsert(
-    {
-      user_id: userId,
-      video_id: video.id,
-      source_transcript_id: sourceTranscriptId,
-      language,
-      content_html: input.contentHtml,
-      content_text: contentText,
-      segments: input.segments,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'user_id,video_id,language' },
-  );
-
-  if (error) {
-    console.error('[DB: Dictation] Failed to upsert user dictation:', error);
+    await run(
+      `INSERT INTO user_dictations
+         (id, user_id, video_id, source_transcript_id, language, content_html, content_text, segments, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (user_id, video_id, language) DO UPDATE SET
+         source_transcript_id = excluded.source_transcript_id,
+         content_html = excluded.content_html,
+         content_text = excluded.content_text,
+         segments = excluded.segments,
+         updated_at = excluded.updated_at`,
+      [
+        newId(),
+        userId,
+        video.id,
+        video.transcript_id,
+        language,
+        input.contentHtml,
+        contentText,
+        toJson(input.segments),
+        nowIso(),
+      ],
+    );
+  } catch (err) {
+    console.error('[DB: Dictation] Failed to save user dictation:', err);
   }
 }

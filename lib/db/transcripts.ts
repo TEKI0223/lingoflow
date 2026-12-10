@@ -1,4 +1,6 @@
-import { createClient } from '@/lib/supabase/server';
+import 'server-only';
+
+import { nowIso, newId, parseJson, queryAll, queryOne, run, toJson } from '@/lib/db/client';
 import type { TimedWord, TranscriptSegment } from '@/types/transcript';
 import type { TranscriptSource } from '@/lib/pipeline/transcription-pipeline';
 import { encodeWords } from '@/lib/utils/word-timing';
@@ -26,53 +28,44 @@ export interface TranscriptCacheEntry {
 }
 
 /**
- * Reads a cached transcript from the `transcripts` table via the video's
- * external ID (e.g. YouTube video ID stored in videos.video_ext_id).
+ * Reads a cached transcript via the video's external ID (e.g. YouTube video ID).
  */
 export async function getTranscriptByVideoExtId(
   videoExtId: string,
   lang: string = 'en',
 ): Promise<TranscriptCacheEntry | null> {
   try {
-    const supabase = await createClient();
-
-    // Join videos → transcripts using video_ext_id
-    const { data, error } = await supabase
-      .from('transcripts')
-      .select('id, segments, quality, videos!inner(video_ext_id)')
-      .eq('videos.video_ext_id', videoExtId)
-      .eq('language', lang)
-      .eq('status', 'completed')
-      .in('quality', CACHEABLE_QUALITIES)
-      .order('quality', { ascending: false }) // alphabetical: 'subtitle-raw' < 'subtitle-enhanced'
-      .limit(5); // get all qualities, we'll pick best manually
-
-    if (error || !data || data.length === 0) return null;
+    const rows = await queryAll<{ id: string; segments: string; quality: string | null }>(
+      `SELECT t.id, t.segments, t.quality
+       FROM transcripts t JOIN videos v ON v.id = t.video_id
+       WHERE v.video_ext_id = ? AND t.language = ? AND t.status = 'completed'
+         AND t.quality IN (${CACHEABLE_QUALITIES.map(() => '?').join(', ')})`,
+      [videoExtId, lang, ...CACHEABLE_QUALITIES],
+    );
+    if (rows.length === 0) return null;
 
     // Pick highest-quality entry
-    const best = data.reduce((prev, curr) => {
-      const prevRank = QUALITY_RANK[prev.quality ?? ''] ?? -1;
-      const currRank = QUALITY_RANK[curr.quality ?? ''] ?? -1;
-      return currRank > prevRank ? curr : prev;
-    });
+    const best = rows.reduce((prev, curr) =>
+      (QUALITY_RANK[curr.quality ?? ''] ?? -1) > (QUALITY_RANK[prev.quality ?? ''] ?? -1)
+        ? curr
+        : prev,
+    );
 
     return {
       transcriptId: best.id,
-      segments: best.segments as TranscriptSegment[],
+      segments: parseJson<TranscriptSegment[]>(best.segments, []),
       quality: best.quality as TranscriptSource,
     };
-  } catch {
+  } catch (err) {
+    console.error('[DB: Transcript] Failed to read transcript:', err);
     return null;
   }
 }
 
 /**
- * Writes or upgrades a transcript entry in the `transcripts` table.
+ * Writes or upgrades a transcript entry.
  * - If a lower-quality entry exists, upgrades it in-place (UPDATE).
  * - If no entry exists, inserts a new one.
- *
- * This function is intentionally fire-and-forget (non-blocking) in some contexts,
- * but returns a Promise so the caller can await it if strict ordering is needed.
  */
 export async function upsertTranscript(
   videoExtId: string,
@@ -84,19 +77,15 @@ export async function upsertTranscript(
 ): Promise<void> {
   if (!CACHEABLE_QUALITIES.includes(quality) || segments.length === 0) return;
   // Only overwrite stored word timings when we have new ones.
-  const wordsColumn = words && words.length > 0 ? { words: encodeWords(words) } : {};
+  const wordsJson = words && words.length > 0 ? toJson(encodeWords(words)) : null;
 
   try {
-    const supabase = await createClient();
-
     if (existingTranscriptId) {
       // Only upgrade — never overwrite a higher-quality transcript with a lower one
-      const { data: existing } = await supabase
-        .from('transcripts')
-        .select('quality')
-        .eq('id', existingTranscriptId)
-        .single();
-
+      const existing = await queryOne<{ quality: string | null }>(
+        'SELECT quality FROM transcripts WHERE id = ?',
+        [existingTranscriptId],
+      );
       if (
         existing &&
         (QUALITY_RANK[existing.quality ?? ''] ?? -1) > (QUALITY_RANK[quality] ?? -1)
@@ -107,43 +96,32 @@ export async function upsertTranscript(
         return;
       }
 
-      const { error: updateError } = await supabase
-        .from('transcripts')
-        .update({
-          segments,
-          ...wordsColumn,
-          quality,
-          status: 'completed',
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', existingTranscriptId);
-      if (updateError) console.error('[DB: Transcript] Failed to update transcript:', updateError);
+      await run(
+        `UPDATE transcripts
+         SET segments = ?, words = COALESCE(?, words), quality = ?, status = 'completed', updated_at = ?
+         WHERE id = ?`,
+        [toJson(segments), wordsJson, quality, nowIso(), existingTranscriptId],
+      );
       return;
     }
 
-    // Find the video's internal UUID first
-    const { data: video } = await supabase
-      .from('videos')
-      .select('id')
-      .eq('video_ext_id', videoExtId)
-      .single();
-
+    const video = await queryOne<{ id: string }>(
+      'SELECT id FROM videos WHERE video_ext_id = ? LIMIT 1',
+      [videoExtId],
+    );
     if (!video) return; // Video not in DB yet — skip caching for now
 
-    // Insert new transcript row (upsert on video_id + language)
-    const { error: upsertError } = await supabase.from('transcripts').upsert(
-      {
-        video_id: video.id,
-        language: lang,
-        segments,
-        ...wordsColumn,
-        quality,
-        status: 'completed',
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'video_id,language' },
+    await run(
+      `INSERT INTO transcripts (id, video_id, language, segments, words, quality, status, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'completed', ?)
+       ON CONFLICT (video_id, language) DO UPDATE SET
+         segments = excluded.segments,
+         words = COALESCE(excluded.words, transcripts.words),
+         quality = excluded.quality,
+         status = 'completed',
+         updated_at = excluded.updated_at`,
+      [newId(), video.id, lang, toJson(segments), wordsJson, quality, nowIso()],
     );
-    if (upsertError) console.error('[DB: Transcript] Failed to save transcript:', upsertError);
   } catch (err) {
     console.error('[DB: Transcript] Failed to upsert transcript:', err);
   }

@@ -8,35 +8,45 @@ LingoFlow 是一个个人使用的英语学习软件，核心目标是帮助用�
 
 用户可以导入 YouTube、Bilibili 或本地视频，获取或上传字幕，然后通过同步播放、CC 字幕、填词和 Echo Scribe 等模式学习。
 
-当前实现偏共享视频库设计：导入的视频会保存到 Supabase，并显示在 dashboard 中供复用。但产品定位仍然是个人英语学习工具，设计和功能取舍应优先考虑单个学习者的沉浸感、复习效率和长期积累。
+当前实现偏共享视频库设计：导入的视频保存在本地数据库，并显示在 dashboard 中供所有用户复用。但产品定位仍然是个人英语学习工具，设计和功能取舍应优先考虑单个学习者的沉浸感、复习效率和长期积累。
 
 ## 技术栈
 
 - Next.js 16 App Router、React 19、TypeScript
 - Tailwind CSS 4
 - next-intl 负责国际化
-- Supabase SSR client 和数据库
+- 数据库：本地 SQLite 文件，经 libSQL（`@libsql/client`，Turso 的 SQLite）访问；默认 `.local/lingoflow.db`（不进 git）
 - `components/ui` 中的 shadcn 风格 UI primitives
 - Tiptap 用于 Echo Scribe 编辑器
 - AI：`lib/ai/models.ts` 是模型目录（客户端可安全引用）。默认用本机 Claude CLI（`claude -p`，走用户自己的 Claude 订阅登录，只在本机运行服务时可用，见 `lib/ai/claude-cli.ts`）；也可选 Gemini / OpenAI / DeepSeek（需要对应 API Key）。客户端组件不要 import `lib/ai/client.ts` 或 `lib/ai/services.ts`（它们会带入 server-only 代码），纯解析逻辑放在 `lib/ai/enhance-format.ts`
 
 ## 常用命令
 
-- `npm run dev` 启动本地开发环境。
+- `npm run dev` / `npm start` 只监听本机（127.0.0.1）。
+- `npm run dev:lan` / `npm run start:lan` 监听局域网 IPv4（0.0.0.0），供家里其它设备访问。
 - `npm run build` 检查生产构建。
+- `npm run db:import` 一次性把旧 Supabase 数据导入本地数据库（只读 Supabase；目标库已有用户时拒绝执行）。
 - `npm run lint` 运行 ESLint。
 - `npm run format:check` 检查 Prettier 格式。
 - `npm run format` 应用 Prettier 格式化。
 
 本地环境变量写在 `.env.local`，参考 `.env.example`。
 
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `LINGOFLOW_DB_URL` 可选；默认 `file:.local/lingoflow.db`。也可指向另一个文件或 Turso 数据库（`libsql://…`，配合 `TURSO_AUTH_TOKEN`）。
+- `NEXT_PUBLIC_SUPABASE_URL`、`SUPABASE_SERVICE_ROLE_KEY` 只给 `npm run db:import` 用，应用本身不再连接 Supabase。
 - `BILIBILI_COOKIE` 可选；只有当 Bilibili 字幕访问需要登录 cookie 时才需要。
 - `GEMINI_API_KEY`、`OPENAI_API_KEY`、`DEEPSEEK_API_KEY` 可选；只在选用对应模型时需要。
 - `CLAUDE_CLI_PATH` 可选；Claude CLI 不在 PATH 或 `~/.local/bin` 时指定其路径。使用 Claude 订阅模型前需先安装 CLI 并运行一次 `claude` 登录。
 
 只在说明文档中写环境变量名、用途和是否必需，不要写真实 secret、cookie 或 token。需要新增环境变量时，同步更新 `.env.example` 和本文件。
+
+## 用户与访问（重要）
+
+- 没有密码。开始页（`app/[locale]/page.tsx` → `components/auth/start-page.tsx`）列出用户，选中后把用户 id 写进 httpOnly cookie `lingo-user`，随时可用 header 的“切换用户”换人。家里人各自一个用户。
+- 当前用户只从 `lib/auth/current-user.ts` 的 `getCurrentUser()` / `getCurrentUserId()` 取。以后要加真正的登录，只改这里。
+- `proxy.ts`（Next 16 里 middleware 改名为 proxy）：拒绝非本机/局域网地址（`lib/net/local-network.ts`），未选用户时把受保护页面重定向到开始页。这个地址检查只是第二道防线（`X-Forwarded-For` 可被伪造），真正的保护是监听地址：`start` 只听 127.0.0.1，`start:lan` 只听 IPv4，躲在路由器 NAT 后面。
+- **在咖啡馆、酒店、机场等公共 Wi-Fi 上只用 `npm start`（或 `npm run dev`），不要用 `start:lan` / `dev:lan`**：同一网络里的陌生人也算“局域网”，没有密码就能看到并修改所有数据。
+- 视频库（`videos`、`transcripts`）所有用户共享；`user_*` 表按 `user_id` 归属。
 
 ## 给 AI / Agent 的工作指令
 
@@ -60,14 +70,14 @@ LingoFlow 是一个个人使用的英语学习软件，核心目标是帮助用�
 - `components/study-room` 是主要学习体验。
 - `components/transcript`、`components/fill`、`components/scribe` 是不同学习模式的 UI。
 - `components/layout` 是应用外壳，例如 header、shell、语言切换和主题切换。
-- `lib/db` 是 Supabase 表访问 helper。
-- `lib/supabase` 是 Supabase server/client/middleware helper。
+- `lib/db` 是数据库访问 helper：`client.ts`（连接、`queryAll`/`queryOne`/`run`/`runBatch`、JSON 列读写）、`schema.ts`（编号迁移，启动时自动应用）、各表 helper。
+- `lib/auth` 是“当前用户”（cookie）helper。
 - `lib/pipeline/transcription-pipeline.ts` 协调字幕获取和 AI 润色。
 - `lib/services/subtitle-fetcher.ts` 按视频来源获取字幕。
 - `lib/video-providers` 是播放器 provider 实现。
 - `lib/study-room/study-video-data.ts` 加载学习页需要的数据。
 - `messages/*.json` 是多语言 UI 文案。
-- `supabase/migrations` 是数据库 schema 迁移历史。
+- `lib/db/schema.ts` 是当前数据库 schema（迁移列表）；`supabase/migrations` 只是旧 Supabase 时代的历史，已不再使用。
 
 ## 产品概念
 
@@ -84,7 +94,7 @@ LingoFlow 是一个个人使用的英语学习软件，核心目标是帮助用�
 在线视频导入流程：
 
 1. `app/actions/import-video.ts` 使用 `parseVideoUrl` 解析 URL。
-2. 检查 Supabase 中是否已经存在该 external video id。
+2. 检查数据库中是否已经存在该 external video id。
 3. 并行获取视频 metadata 和运行 `runTranscriptionPipeline`。
 4. 将视频记录保存到 `videos`。
 5. 如果字幕可用，则 upsert transcript。
@@ -101,11 +111,11 @@ LingoFlow 是一个个人使用的英语学习软件，核心目标是帮助用�
 - 保持现有 App Router 和 server/client component 边界。
 - 使用 `@/` 路径别名导入。
 - 面向用户的文案放在 `messages/en.json`、`messages/ja.json`、`messages/zh.json`；新增 UI 文案时三种语言都要更新。
-- 优先使用 `lib/db`、`lib/api`、`lib/supabase` 和 `lib/utils` 中已有 helper，避免重复写 Supabase query 或解析逻辑。
-- 数据库变化通过编号 Supabase migration 处理。
+- 优先使用 `lib/db`、`lib/api` 和 `lib/utils` 中已有 helper，避免重复写 SQL 或解析逻辑。SQL 一律用 `?` 参数，不要拼接用户输入。
+- 数据库变化通过在 `lib/db/schema.ts` 末尾追加新的编号迁移处理，不要修改已发布的迁移。SQLite 约定：id 为 UUID 文本，时间为 ISO-8601 UTC 文本，JSON/数组存为 JSON 文本，布尔为 0/1。
 - 注意共享数据和用户私有数据的区别。共享视频/字幕记录不应意外覆盖用户自己的听写、词汇或进度。
 - 不要假设每个视频都有字幕。Bilibili 和本地视频可能在用户上传字幕前是不完整的。
-- 新增视频来源时，需要同时更新 `types/video.ts`、URL 解析、metadata 获取、字幕获取、provider/player、dashboard 标签，以及任何枚举 source type 的 Supabase constraint/migration。
+- 新增视频来源时，需要同时更新 `types/video.ts`、URL 解析、metadata 获取、字幕获取、provider/player、dashboard 标签，以及 `videos.source_type` 的 CHECK 约束（新增迁移）。
 - 修改前端学习流程时要检查桌面和移动端布局。学习室是高密度工具界面，应优先保持控制清晰，而不是做成营销页风格。
 - 仓库里可能有用户的其它未提交改动。不要回滚这些改动。
 

@@ -12,23 +12,21 @@
     "dashboard": "Shared Library",
     "login": "Log in",
     "signup": "Sign up",
-    "logout": "Log out"
+    "logout": "Switch user"
   },
   "landing": {
     "title": "LingoFlow",
     "subtitle": "AI-Powered English Shadowing & Intensive Reading",
     "description": "Paste a video link, let AI transcribe it, and start your shadowing practice",
     "getStarted": "Get Started",
-    "login": {
-      "welcomeBack": "Welcome back",
-      "subtitle": "Sign in to your account to continue",
-      "emailLabel": "Email",
-      "emailPlaceholder": "you@example.com",
-      "passwordLabel": "Password",
-      "passwordPlaceholder": "••••••••",
-      "rememberMe": "Remember me",
-      "submit": "Sign in",
-      "submitting": "Signing in..."
+    "users": {
+      "title": "Who's studying?",
+      "subtitle": "Pick a user to continue. No password needed.",
+      "empty": "No users yet. Create one to start.",
+      "namePlaceholder": "New user's name",
+      "create": "Add",
+      "failed": "Couldn't continue",
+      "localOnly": "Works only on this computer and your home network."
     },
     "features": {
       "shadow": {

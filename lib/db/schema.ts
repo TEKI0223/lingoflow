@@ -1,0 +1,162 @@
+/**
+ * Database schema, as numbered migrations applied in order on startup
+ * (lib/db/client.ts). Never edit a migration that has shipped; add a new one.
+ *
+ * Conventions (SQLite): ids are UUID text, times are ISO-8601 UTC text
+ * (`2026-12-10T01:56:31.341Z`, which sorts correctly as text), JSON values
+ * and arrays are JSON text, booleans are 0/1.
+ *
+ * Shared by everyone: videos, transcripts. Per user: user_*.
+ */
+
+const NOW = `(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
+
+export interface Migration {
+  version: number;
+  name: string;
+  statements: string[];
+}
+
+export const MIGRATIONS: Migration[] = [
+  {
+    version: 1,
+    name: 'initial schema (ported from Supabase migrations 001–011)',
+    statements: [
+      `CREATE TABLE users (
+        id          TEXT PRIMARY KEY,
+        name        TEXT NOT NULL,
+        created_at  TEXT NOT NULL DEFAULT ${NOW}
+      )`,
+
+      `CREATE TABLE videos (
+        id            TEXT PRIMARY KEY,
+        user_id       TEXT REFERENCES users(id) ON DELETE SET NULL,
+        url           TEXT NOT NULL UNIQUE,
+        source_type   TEXT NOT NULL CHECK (source_type IN ('youtube', 'bilibili', 'local')),
+        video_ext_id  TEXT NOT NULL,
+        title         TEXT,
+        channel_name  TEXT,
+        thumbnail_url TEXT,
+        duration      INTEGER,
+        language      TEXT DEFAULT 'en',
+        created_at    TEXT NOT NULL DEFAULT ${NOW},
+        updated_at    TEXT NOT NULL DEFAULT ${NOW}
+      )`,
+      `CREATE INDEX idx_videos_ext_id ON videos(video_ext_id)`,
+      `CREATE INDEX idx_videos_created ON videos(created_at)`,
+
+      `CREATE TABLE transcripts (
+        id            TEXT PRIMARY KEY,
+        video_id      TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+        language      TEXT NOT NULL DEFAULT 'en',
+        segments      TEXT NOT NULL DEFAULT '[]',
+        raw_response  TEXT,
+        quality       TEXT CHECK (quality IN ('subtitle-raw', 'subtitle-aligned', 'subtitle-enhanced', 'audio-transcribed')),
+        status        TEXT NOT NULL DEFAULT 'pending'
+                      CHECK (status IN ('pending', 'processing', 'completed', 'failed')),
+        error_message TEXT,
+        -- Per-word timings from the YouTube ASR track: [[text, start_ms, end_ms], ...]
+        words         TEXT,
+        created_at    TEXT NOT NULL DEFAULT ${NOW},
+        updated_at    TEXT NOT NULL DEFAULT ${NOW},
+        UNIQUE (video_id, language)
+      )`,
+
+      `CREATE TABLE user_vocabulary (
+        id              TEXT PRIMARY KEY,
+        user_id         TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        canonical_form  TEXT NOT NULL,
+        explanation     TEXT NOT NULL,
+        kind            TEXT NOT NULL DEFAULT 'word'
+                        CHECK (kind IN ('word', 'phrase', 'phrasal_verb', 'idiom')),
+        -- Lemmas of the words in a multi-word expression (JSON array).
+        components      TEXT NOT NULL DEFAULT '[]',
+        created_at      TEXT NOT NULL DEFAULT ${NOW},
+        UNIQUE (user_id, canonical_form)
+      )`,
+
+      `CREATE TABLE user_annotations (
+        id               TEXT PRIMARY KEY,
+        user_id          TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        transcript_id    TEXT NOT NULL REFERENCES transcripts(id) ON DELETE CASCADE,
+        vocabulary_id    TEXT REFERENCES user_vocabulary(id) ON DELETE SET NULL,
+        selected_text    TEXT NOT NULL,
+        segment_index    INTEGER,
+        start_char       INTEGER,
+        end_char         INTEGER,
+        annotation_type  TEXT NOT NULL CHECK (annotation_type IN ('highlight', 'bookmark', 'note')),
+        note_text        TEXT,
+        color            TEXT DEFAULT 'yellow',
+        -- 'cc' (closed-caption word selection) or 'scribe' (dictation highlight)
+        source_mode      TEXT NOT NULL DEFAULT 'scribe' CHECK (source_mode IN ('cc', 'scribe')),
+        -- CC selections: inclusive word-index range within segment_index
+        start_word_index INTEGER,
+        end_word_index   INTEGER,
+        created_at       TEXT NOT NULL DEFAULT ${NOW}
+      )`,
+      `CREATE INDEX idx_user_annotations_user_transcript ON user_annotations(user_id, transcript_id)`,
+      `CREATE INDEX idx_user_annotations_cc_position
+        ON user_annotations(user_id, transcript_id, source_mode, segment_index, start_word_index, end_word_index)`,
+      `CREATE INDEX idx_user_annotations_vocabulary ON user_annotations(vocabulary_id)`,
+
+      `CREATE TABLE user_progress (
+        id                     TEXT PRIMARY KEY,
+        user_id                TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        video_id               TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+        last_position          REAL DEFAULT 0,
+        shadow_count           INTEGER DEFAULT 0,
+        total_practice_seconds INTEGER DEFAULT 0,
+        segments_practiced     TEXT DEFAULT '[]',
+        completed              INTEGER DEFAULT 0,
+        updated_at             TEXT NOT NULL DEFAULT ${NOW},
+        UNIQUE (user_id, video_id)
+      )`,
+
+      `CREATE TABLE user_dictations (
+        id                   TEXT PRIMARY KEY,
+        user_id              TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        video_id             TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+        source_transcript_id TEXT REFERENCES transcripts(id) ON DELETE SET NULL,
+        language             TEXT NOT NULL DEFAULT 'en',
+        content_html         TEXT,
+        content_text         TEXT,
+        segments             TEXT NOT NULL DEFAULT '[]',
+        created_at           TEXT NOT NULL DEFAULT ${NOW},
+        updated_at           TEXT NOT NULL DEFAULT ${NOW},
+        UNIQUE (user_id, video_id, language)
+      )`,
+
+      `CREATE TABLE user_lookups (
+        id              TEXT PRIMARY KEY,
+        user_id         TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        video_id        TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+        transcript_id   TEXT REFERENCES transcripts(id) ON DELETE SET NULL,
+        vocabulary_id   TEXT REFERENCES user_vocabulary(id) ON DELETE SET NULL,
+        selected_text   TEXT NOT NULL,
+        -- [{"s": segment, "w": word index, "t": token text}, ...]
+        tokens          TEXT NOT NULL,
+        start_time      REAL NOT NULL,
+        end_time        REAL NOT NULL,
+        sentence        TEXT NOT NULL,
+        context_before  TEXT,
+        context_after   TEXT,
+        canonical_form  TEXT NOT NULL,
+        kind            TEXT NOT NULL DEFAULT 'word'
+                        CHECK (kind IN ('word', 'phrase', 'phrasal_verb', 'idiom')),
+        part_of_speech  TEXT,
+        explanation     TEXT NOT NULL,
+        usage_note      TEXT,
+        components      TEXT NOT NULL DEFAULT '[]',
+        model           TEXT,
+        locale          TEXT NOT NULL DEFAULT 'zh',
+        -- 1 once edited by hand; AI results must not overwrite it
+        user_edited     INTEGER NOT NULL DEFAULT 0,
+        created_at      TEXT NOT NULL DEFAULT ${NOW},
+        updated_at      TEXT NOT NULL DEFAULT ${NOW}
+      )`,
+      `CREATE INDEX idx_user_lookups_user_video ON user_lookups(user_id, video_id, start_time)`,
+      `CREATE INDEX idx_user_lookups_user_created ON user_lookups(user_id, created_at)`,
+      `CREATE INDEX idx_user_lookups_vocabulary ON user_lookups(vocabulary_id)`,
+    ],
+  },
+];

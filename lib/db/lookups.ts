@@ -1,7 +1,7 @@
 import 'server-only';
 
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { getDbAccess } from '@/lib/supabase/access';
+import { getCurrentUserId } from '@/lib/auth/current-user';
+import { newId, nowIso, parseJson, queryAll, queryOne, run, toJson } from '@/lib/db/client';
 import { getWordForms } from '@/lib/lexicon/lemma';
 import type { LookupResult } from '@/lib/ai/lookup';
 import {
@@ -19,13 +19,30 @@ import {
 } from '@/types/lookup';
 import type { TranscriptSegment } from '@/types/transcript';
 
-const LOOKUP_COLUMNS =
-  'id, selected_text, tokens, start_time, end_time, sentence, canonical_form, kind, part_of_speech, explanation, usage_note, components, model, user_edited, created_at, vocabulary_id';
+const LOOKUP_COLUMNS = [
+  'id',
+  'selected_text',
+  'tokens',
+  'start_time',
+  'end_time',
+  'sentence',
+  'canonical_form',
+  'kind',
+  'part_of_speech',
+  'explanation',
+  'usage_note',
+  'components',
+  'model',
+  'user_edited',
+  'created_at',
+  'vocabulary_id',
+];
+const SELECT_LOOKUP = LOOKUP_COLUMNS.map((c) => `l.${c}`).join(', ');
 
 interface LookupRow {
   id: string;
   selected_text: string;
-  tokens: SelectedToken[];
+  tokens: string;
   start_time: number;
   end_time: number;
   sentence: string;
@@ -34,9 +51,9 @@ interface LookupRow {
   part_of_speech: string | null;
   explanation: string;
   usage_note: string | null;
-  components: string[] | null;
+  components: string;
   model: string | null;
-  user_edited: boolean;
+  user_edited: number;
   created_at: string;
   vocabulary_id: string | null;
 }
@@ -53,7 +70,7 @@ function toWordLookup(row: LookupRow): WordLookup {
   return {
     id: row.id,
     selectedText: row.selected_text,
-    tokens: Array.isArray(row.tokens) ? row.tokens : [],
+    tokens: parseJson<SelectedToken[]>(row.tokens, []),
     startTime: row.start_time,
     endTime: row.end_time,
     sentence: row.sentence,
@@ -62,53 +79,61 @@ function toWordLookup(row: LookupRow): WordLookup {
     partOfSpeech: row.part_of_speech,
     explanation: row.explanation,
     usageNote: row.usage_note,
-    components: row.components ?? [],
+    components: parseJson<string[]>(row.components, []),
     forms: row.kind === 'word' ? getWordForms(row.canonical_form) : [],
     model: row.model,
-    userEdited: row.user_edited,
+    userEdited: Boolean(row.user_edited),
     createdAt: row.created_at,
   };
 }
 
-async function requireAccess() {
-  const access = await getDbAccess();
-  if (!access?.userId) throw new LookupAuthError();
-  return access as { db: SupabaseClient; userId: string };
-}
-
 export class LookupAuthError extends Error {
   constructor() {
-    super('Not signed in');
+    super('No user selected');
     this.name = 'LookupAuthError';
   }
+}
+
+async function requireUserId(): Promise<string> {
+  const userId = await getCurrentUserId();
+  if (!userId) throw new LookupAuthError();
+  return userId;
+}
+
+async function getLookupRow(id: string, userId: string): Promise<LookupRow | null> {
+  return queryOne<LookupRow>(
+    `SELECT ${SELECT_LOOKUP} FROM user_lookups l WHERE l.id = ? AND l.user_id = ?`,
+    [id, userId],
+  );
+}
+
+/** The video's English transcript (segments), if it has one. */
+async function getEnglishTranscript(videoId: string) {
+  const row = await queryOne<{ id: string; segments: string }>(
+    `SELECT id, segments FROM transcripts
+     WHERE video_id = ? AND language = 'en' AND status = 'completed'`,
+    [videoId],
+  );
+  return row ? { id: row.id, segments: parseJson<TranscriptSegment[]>(row.segments, []) } : null;
 }
 
 /** Video row, its English transcript, and metadata needed to run a lookup. */
 export async function getVideoLookupContext(
   videoExtId: string,
 ): Promise<VideoLookupContext | null> {
-  const { db } = await requireAccess();
-  const { data: video } = await db
-    .from('videos')
-    .select('id, title, channel_name')
-    .eq('video_ext_id', videoExtId)
-    .single();
+  await requireUserId();
+  const video = await queryOne<{ id: string; title: string | null; channel_name: string | null }>(
+    'SELECT id, title, channel_name FROM videos WHERE video_ext_id = ? LIMIT 1',
+    [videoExtId],
+  );
   if (!video) return null;
-
-  const { data: transcript } = await db
-    .from('transcripts')
-    .select('id, segments')
-    .eq('video_id', video.id)
-    .eq('language', 'en')
-    .eq('status', 'completed')
-    .maybeSingle();
-
+  const transcript = await getEnglishTranscript(video.id);
   return {
     videoId: video.id,
     title: video.title,
     channelName: video.channel_name,
     transcriptId: transcript?.id ?? null,
-    segments: (transcript?.segments as TranscriptSegment[] | undefined) ?? [],
+    segments: transcript?.segments ?? [],
   };
 }
 
@@ -117,96 +142,69 @@ export async function getVideoLookupContext(
  * Never overwrites an existing explanation (CC/Scribe mode reads it).
  */
 async function ensureVocabulary(
-  db: SupabaseClient,
   userId: string,
   entry: { canonicalForm: string; kind: LookupKind; components: string[]; explanation: string },
 ): Promise<string | null> {
-  const select = () =>
-    db
-      .from('user_vocabulary')
-      .select('id, kind, components')
-      .eq('user_id', userId)
-      .eq('canonical_form', entry.canonicalForm)
-      .maybeSingle();
+  await run(
+    `INSERT INTO user_vocabulary (id, user_id, canonical_form, explanation, kind, components)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT (user_id, canonical_form) DO NOTHING`,
+    [newId(), userId, entry.canonicalForm, entry.explanation, entry.kind, toJson(entry.components)],
+  );
+  const existing = await queryOne<{ id: string; kind: LookupKind; components: string }>(
+    'SELECT id, kind, components FROM user_vocabulary WHERE user_id = ? AND canonical_form = ?',
+    [userId, entry.canonicalForm],
+  );
+  if (!existing) return null;
 
-  const { data: existing } = await select();
-  if (existing) {
-    const patch: Record<string, unknown> = {};
-    if ((!existing.components || existing.components.length === 0) && entry.components.length) {
-      patch.components = entry.components;
-    }
-    if (existing.kind === 'word' && entry.kind !== 'word') patch.kind = entry.kind;
-    if (Object.keys(patch).length) {
-      await db.from('user_vocabulary').update(patch).eq('id', existing.id);
-    }
-    return existing.id;
+  // Fill in details an older row (e.g. from CC mode) did not have.
+  const components = parseJson<string[]>(existing.components, []);
+  const nextComponents =
+    components.length === 0 && entry.components.length ? entry.components : components;
+  const nextKind = existing.kind === 'word' && entry.kind !== 'word' ? entry.kind : existing.kind;
+  if (nextComponents !== components || nextKind !== existing.kind) {
+    await run('UPDATE user_vocabulary SET components = ?, kind = ? WHERE id = ?', [
+      toJson(nextComponents),
+      nextKind,
+      existing.id,
+    ]);
   }
-
-  const { data: inserted, error } = await db
-    .from('user_vocabulary')
-    .insert({
-      user_id: userId,
-      canonical_form: entry.canonicalForm,
-      explanation: entry.explanation,
-      kind: entry.kind,
-      components: entry.components,
-    })
-    .select('id')
-    .single();
-
-  if (inserted) return inserted.id;
-  // Lost a race with a concurrent insert of the same canonical form.
-  if (error?.code === '23505') return (await select()).data?.id ?? null;
-  console.error('[DB: Lookups] Failed to create vocabulary entry:', error);
-  return null;
+  return existing.id;
 }
 
 export async function listLookupsForVideo(videoExtId: string): Promise<WordLookup[]> {
-  const access = await getDbAccess();
-  if (!access?.userId) return [];
-  const { db, userId } = access;
-
-  const { data: video } = await db
-    .from('videos')
-    .select('id')
-    .eq('video_ext_id', videoExtId)
-    .maybeSingle();
-  if (!video) return [];
-
-  const { data, error } = await db
-    .from('user_lookups')
-    .select(LOOKUP_COLUMNS)
-    .eq('user_id', userId)
-    .eq('video_id', video.id)
-    .order('start_time', { ascending: true });
-
-  if (error) {
-    console.error('[DB: Lookups] Failed to list lookups:', error);
+  const userId = await getCurrentUserId();
+  if (!userId) return [];
+  try {
+    const rows = await queryAll<LookupRow>(
+      `SELECT ${SELECT_LOOKUP}
+       FROM user_lookups l JOIN videos v ON v.id = l.video_id
+       WHERE l.user_id = ? AND v.video_ext_id = ?
+       ORDER BY l.start_time`,
+      [userId, videoExtId],
+    );
+    return rows.map(toWordLookup);
+  } catch (err) {
+    console.error('[DB: Lookups] Failed to list lookups:', err);
     return [];
   }
-  return (data as LookupRow[]).map(toWordLookup);
 }
 
 /** Every lookup the user has made, across all videos, newest first (pocket dictionary). */
 export async function listAllLookups(): Promise<DictionaryLookup[]> {
-  const { db, userId } = await requireAccess();
-  const { data, error } = await db
-    .from('user_lookups')
-    .select(`${LOOKUP_COLUMNS}, videos(video_ext_id, title)`)
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false });
-
-  if (error) throw new Error(`Failed to list lookups: ${error.message}`);
-  type Row = LookupRow & {
-    videos: { video_ext_id: string; title: string | null } | null;
-  };
-  return (data as unknown as Row[])
-    .filter((row) => row.videos)
-    .map((row) => ({
-      ...toWordLookup(row),
-      videoExtId: row.videos!.video_ext_id,
-      videoTitle: row.videos!.title,
-    }));
+  const userId = await requireUserId();
+  const rows = await queryAll<LookupRow & { video_ext_id: string; video_title: string | null }>(
+    `SELECT ${SELECT_LOOKUP}, v.video_ext_id, v.title AS video_title
+     FROM user_lookups l JOIN videos v ON v.id = l.video_id
+     WHERE l.user_id = ?
+     ORDER BY l.created_at DESC`,
+    [userId],
+  );
+  return rows.map((row) => ({
+    ...toWordLookup(row),
+    videoExtId: row.video_ext_id,
+    videoTitle: row.video_title,
+  }));
 }
 
 export async function createLookup(params: {
@@ -214,70 +212,62 @@ export async function createLookup(params: {
   tokens: SelectedToken[];
   result: LookupResult;
 }): Promise<WordLookup> {
-  const { db, userId } = await requireAccess();
+  const userId = await requireUserId();
   const { context, tokens, result } = params;
 
-  const vocabularyId = await ensureVocabulary(db, userId, {
+  const vocabularyId = await ensureVocabulary(userId, {
     canonicalForm: result.canonicalForm,
     kind: result.kind,
     components: result.components,
     explanation: result.explanation,
   });
 
-  const { data, error } = await db
-    .from('user_lookups')
-    .insert({
-      user_id: userId,
-      video_id: context.videoId,
-      transcript_id: context.transcriptId,
-      vocabulary_id: vocabularyId,
-      selected_text: result.selectedText,
-      tokens,
-      start_time: result.startTime,
-      end_time: result.endTime,
-      sentence: result.sentence,
-      context_before: result.contextBefore,
-      context_after: result.contextAfter,
-      canonical_form: result.canonicalForm,
-      kind: result.kind,
-      part_of_speech: result.partOfSpeech,
-      explanation: result.explanation,
-      usage_note: result.usageNote,
-      components: result.components,
-      model: result.model,
-      locale: result.locale,
-    })
-    .select(LOOKUP_COLUMNS)
-    .single();
-
-  if (error || !data) {
-    throw new Error(`Failed to save lookup: ${error?.message ?? 'unknown error'}`);
-  }
-  return toWordLookup(data as LookupRow);
+  const id = newId();
+  await run(
+    `INSERT INTO user_lookups (
+       id, user_id, video_id, transcript_id, vocabulary_id, selected_text, tokens, start_time,
+       end_time, sentence, context_before, context_after, canonical_form, kind, part_of_speech,
+       explanation, usage_note, components, model, locale)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      userId,
+      context.videoId,
+      context.transcriptId,
+      vocabularyId,
+      result.selectedText,
+      toJson(tokens),
+      result.startTime,
+      result.endTime,
+      result.sentence,
+      result.contextBefore,
+      result.contextAfter,
+      result.canonicalForm,
+      result.kind,
+      result.partOfSpeech,
+      result.explanation,
+      result.usageNote,
+      toJson(result.components),
+      result.model,
+      result.locale,
+    ],
+  );
+  const row = await getLookupRow(id, userId);
+  if (!row) throw new Error('Failed to save lookup');
+  return toWordLookup(row);
 }
 
 /** Columns for a lookup moved onto other words of its video's transcript. */
-async function relocateLookup(
-  db: SupabaseClient,
-  id: string,
-  rawPositions: unknown,
-): Promise<Record<string, unknown>> {
+async function relocateLookup(id: string, rawPositions: unknown): Promise<Record<string, unknown>> {
   const positions = parsePositions(rawPositions, MAX_SELECTION_WORDS);
   if (!positions) throw new Error(`Select 1–${MAX_SELECTION_WORDS} words`);
 
-  const { data: lookupRow } = await db
-    .from('user_lookups')
-    .select('video_id')
-    .eq('id', id)
-    .single();
-  const { data: transcript } = await db
-    .from('transcripts')
-    .select('id, segments')
-    .eq('video_id', lookupRow?.video_id)
-    .eq('language', 'en')
-    .eq('status', 'completed')
-    .maybeSingle();
-  const segments = (transcript?.segments as TranscriptSegment[] | undefined) ?? [];
+  const lookup = await queryOne<{ video_id: string }>(
+    'SELECT video_id FROM user_lookups WHERE id = ?',
+    [id],
+  );
+  const transcript = lookup ? await getEnglishTranscript(lookup.video_id) : null;
+  const segments = transcript?.segments ?? [];
 
   const tokens = attachTokenText(segments, positions);
   if (!tokens) throw new Error('Selection does not match the saved transcript');
@@ -286,7 +276,7 @@ async function relocateLookup(
   }
   const d = describeSelection(segments, tokens);
   return {
-    tokens,
+    tokens: toJson(tokens),
     transcript_id: transcript?.id ?? null,
     selected_text: d.selectedText,
     sentence: d.sentence,
@@ -303,21 +293,11 @@ function cleanText(value: unknown, max: number): string | undefined {
 }
 
 export async function updateLookup(id: string, payload: LookupEditPayload): Promise<WordLookup> {
-  const { db, userId } = await requireAccess();
+  const userId = await requireUserId();
+  const row = await getLookupRow(id, userId);
+  if (!row) throw new Error('Lookup not found');
 
-  const { data: current } = await db
-    .from('user_lookups')
-    .select(LOOKUP_COLUMNS)
-    .eq('id', id)
-    .eq('user_id', userId)
-    .maybeSingle();
-  if (!current) throw new Error('Lookup not found');
-  const row = current as LookupRow;
-
-  const patch: Record<string, unknown> = {
-    user_edited: true,
-    updated_at: new Date().toISOString(),
-  };
+  const patch: Record<string, unknown> = { user_edited: 1, updated_at: nowIso() };
 
   const explanation = cleanText(payload.explanation, 4000);
   if (explanation !== undefined) {
@@ -331,7 +311,7 @@ export async function updateLookup(id: string, payload: LookupEditPayload): Prom
     patch.part_of_speech = cleanText(payload.partOfSpeech, 80) || null;
   }
   if (payload.positions !== undefined) {
-    Object.assign(patch, await relocateLookup(db, id, payload.positions));
+    Object.assign(patch, await relocateLookup(id, payload.positions));
   }
 
   const canonicalForm = cleanText(payload.canonicalForm, 200);
@@ -345,62 +325,44 @@ export async function updateLookup(id: string, payload: LookupEditPayload): Prom
   if (nextCanonical !== row.canonical_form || kind !== row.kind) {
     patch.canonical_form = nextCanonical;
     patch.kind = kind;
-    patch.vocabulary_id = await ensureVocabulary(db, userId, {
+    patch.vocabulary_id = await ensureVocabulary(userId, {
       canonicalForm: nextCanonical,
       kind,
-      components: row.components ?? [],
+      components: parseJson<string[]>(row.components, []),
       explanation: (patch.explanation as string | undefined) ?? row.explanation,
     });
   }
 
-  const { data, error } = await db
-    .from('user_lookups')
-    .update(patch)
-    .eq('id', id)
-    .eq('user_id', userId)
-    .select(LOOKUP_COLUMNS)
-    .single();
-  if (error || !data) throw new Error(`Failed to update lookup: ${error?.message ?? 'unknown'}`);
+  const columns = Object.keys(patch);
+  await run(
+    `UPDATE user_lookups SET ${columns.map((c) => `${c} = ?`).join(', ')}
+     WHERE id = ? AND user_id = ?`,
+    [...columns.map((c) => patch[c] as string | number | null), id, userId],
+  );
 
   if (row.vocabulary_id && patch.vocabulary_id && patch.vocabulary_id !== row.vocabulary_id) {
-    await deleteVocabularyIfOrphaned(db, userId, row.vocabulary_id);
+    await deleteVocabularyIfOrphaned(userId, row.vocabulary_id);
   }
-  return toWordLookup(data as LookupRow);
+  const updated = await getLookupRow(id, userId);
+  if (!updated) throw new Error('Lookup not found');
+  return toWordLookup(updated);
 }
 
 /** Removes a lexeme row nothing refers to any more (no lookups, no CC/Scribe annotations). */
-async function deleteVocabularyIfOrphaned(
-  db: SupabaseClient,
-  userId: string,
-  vocabularyId: string,
-) {
-  const [{ count: lookupCount }, { count: annotationCount }] = await Promise.all([
-    db
-      .from('user_lookups')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId)
-      .eq('vocabulary_id', vocabularyId),
-    db
-      .from('user_annotations')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId)
-      .eq('vocabulary_id', vocabularyId),
-  ]);
-  if ((lookupCount ?? 1) === 0 && (annotationCount ?? 1) === 0) {
-    await db.from('user_vocabulary').delete().eq('id', vocabularyId).eq('user_id', userId);
-  }
+async function deleteVocabularyIfOrphaned(userId: string, vocabularyId: string) {
+  await run(
+    `DELETE FROM user_vocabulary
+     WHERE id = ? AND user_id = ?
+       AND NOT EXISTS (SELECT 1 FROM user_lookups WHERE vocabulary_id = ?)
+       AND NOT EXISTS (SELECT 1 FROM user_annotations WHERE vocabulary_id = ?)`,
+    [vocabularyId, userId, vocabularyId, vocabularyId],
+  );
 }
 
 export async function deleteLookup(id: string): Promise<void> {
-  const { db, userId } = await requireAccess();
-  const { data, error } = await db
-    .from('user_lookups')
-    .delete()
-    .eq('id', id)
-    .eq('user_id', userId)
-    .select('vocabulary_id')
-    .maybeSingle();
-  if (error) throw new Error(`Failed to delete lookup: ${error.message}`);
-  if (!data) throw new Error('Lookup not found');
-  if (data.vocabulary_id) await deleteVocabularyIfOrphaned(db, userId, data.vocabulary_id);
+  const userId = await requireUserId();
+  const row = await getLookupRow(id, userId);
+  if (!row) throw new Error('Lookup not found');
+  await run('DELETE FROM user_lookups WHERE id = ? AND user_id = ?', [id, userId]);
+  if (row.vocabulary_id) await deleteVocabularyIfOrphaned(userId, row.vocabulary_id);
 }

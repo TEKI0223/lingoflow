@@ -12,23 +12,21 @@
     "dashboard": "共享视频库",
     "login": "登录",
     "signup": "注册",
-    "logout": "退出登录"
+    "logout": "切换用户"
   },
   "landing": {
     "title": "LingoFlow",
     "subtitle": "AI 驱动的英语影子练习与精读工具",
     "description": "粘贴视频链接，AI 自动转录，开始你的影子跟读训练",
     "getStarted": "开始使用",
-    "login": {
-      "welcomeBack": "欢迎回来",
-      "subtitle": "登录账号以继续",
-      "emailLabel": "邮箱",
-      "emailPlaceholder": "you@example.com",
-      "passwordLabel": "密码",
-      "passwordPlaceholder": "••••••••",
-      "rememberMe": "记住我",
-      "submit": "登录",
-      "submitting": "登录中..."
+    "users": {
+      "title": "谁在学习？",
+      "subtitle": "选择用户继续，不需要密码。",
+      "empty": "还没有用户，先创建一个。",
+      "namePlaceholder": "新用户的名字",
+      "create": "新建",
+      "failed": "进入失败",
+      "localOnly": "只能在这台电脑和家里的局域网里使用。"
     },
     "features": {
       "shadow": {
