@@ -17,6 +17,8 @@
 - **没有密码。** 开始页选用户，用户 id 存在 cookie `lingo-user` 里。当前用户只能从 `lib/auth/current-user.ts` 取，以后要加真正的登录也只改这里。
 - `proxy.ts` 会拒绝本机和局域网以外的地址，但 `X-Forwarded-For` 可以伪造，所以真正起保护作用的是监听地址：`npm start` / `npm run dev` 只监听 127.0.0.1；`start:lan` / `dev:lan` 只监听 IPv4（在路由器 NAT 后面）。不要改成 `::`，这台机器有公网 IPv6。
 - **在公共 Wi-Fi 上只用 `npm start`，不要用 `start:lan`**：同一网络里的人没有密码也能读写所有数据。
+- **用户平时用的是「安装版」**（12-12，`scripts/app/`，`npm run app:install`）：两个 launchd 任务。`com.lingoflow.server` 登录后在 3000 端口跑 `next start`，挂了自动重启；`com.lingoflow.update` 在 main 变化时（监听 `.git/refs/heads/main` 和 `packed-refs`）、登录时和每半小时检查一次，把 main 拉进单独的 clone（`~/Library/Application Support/LingoFlow/app`），编译到 `.next-<提交号>`，成功后才重启服务切过去，失败就继续用旧版本。所以**合并进 main 后一两分钟用户就用上新版本，不用手动 build**；在工作目录里改代码、切分支不影响安装版。数据库还是工作目录的 `.local/lingoflow.db`（通过 `LINGOFLOW_DB_URL`），`.env.local` 是指向工作目录的软链接。查看状态：`npm run app:status`；日志在 `~/Library/Application Support/LingoFlow/logs/`；设置（分支、监听地址、端口）在同目录的 `config.json`，改了要重新 `npm run app:install`（`-- --lan` 改成局域网可访问）。用户在 Chrome 里把它「安装为应用」，有独立窗口和 Dock 图标（`app/manifest.ts`，图标由 `scripts/make-app-icons.mjs` 生成）。
+- 安装版的脚本只能用 Node 写：launchd 启动的 bash、git 读不了 `~/Documents`（macOS 隐私保护），node 和它启动的子进程可以。Homebrew 升级 node 后，macOS 可能会再问一次访问权限。不要手动改 clone 里的文件，也不要停掉这两个任务（要重启服务用 `launchctl kickstart -k gui/$(id -u)/com.lingoflow.server`）。
 - 备份：服务运行时每天最多一次，在数据有变化时用 `VACUUM INTO` 把快照写到 iCloud Drive 的「LingoFlow Backups」，保留 14 份（`lib/db/backup.ts`）。立即备份：`npm run db:backup`。**不要把正在使用的数据库文件放进 iCloud 之类的同步目录**，只同步备份副本。恢复方法：停掉服务，删掉 `.local/lingoflow.db*`，再把一份备份复制成 `.local/lingoflow.db`。
 
 ## 环境变量（`.env.local`，参考 `.env.example`）
@@ -66,7 +68,7 @@
 ## Agent 的工作流程
 
 - 每组改动在功能分支上做、自测、提交。**合并进 main 之前要先问用户**（用户会说“合并进 main”）。用户没有要求就不要 push。
-- 开发验证用 `.claude/launch.json` 里的 `lingoflow-dev`（3100 端口）。用户自己的服务一般跑在 3000 端口、使用 `.next`：**不要往 `.next` 里 build。** 要验证生产构建时，临时把 `distDir` 改成 `.next-verify`，构建完恢复 `next.config.ts` 和 `tsconfig.json`（build 会改写后者），再删掉临时目录。
+- 开发验证用 `.claude/launch.json` 里的 `lingoflow-dev`（3100 端口）。3000 端口是用户的安装版，不要占用。要验证生产构建时用 `LINGOFLOW_DIST_DIR=.next-verify npm run build`，构建完恢复 `tsconfig.json`（build 会改写它），再删掉 `.next-verify`。
 - 真实的 AI 查询会消耗用户的 Claude 额度。能用拦截 fetch 或直接调 API 验证的，就尽量少查。测试产生的查询、词条和标注要删掉。
 - 仓库里可能有用户自己没提交的改动，不要回滚它们。
 - `wip/` 是只留在本地的工作文档（不进 git）：**`plan.md` 是开发计划（做什么、什么顺序、做到哪），用户问“接下来做什么”时先看它，做完一项要更新它**；`README.md` 是索引，`inbox.md` 是用户随手记的问题和想法，`topics/` 是进行中的话题，`archive/` 是已经做完的话题。开始做一个话题前先看对应的文件，做完后更新它的状态。
