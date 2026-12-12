@@ -16,6 +16,9 @@ function lanOrigins(): string[] {
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: lanOrigins(),
+  // The installed app builds each version into its own folder (scripts/app), so a new build never
+  // touches the one being served; a verification build can use another folder the same way.
+  distDir: process.env.LINGOFLOW_DIST_DIR || '.next',
 };
 
 export default withNextIntl(nextConfig);

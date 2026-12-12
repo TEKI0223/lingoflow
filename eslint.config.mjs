@@ -9,6 +9,8 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     '.next/**',
+    // Builds of the installed app and verification builds (LINGOFLOW_DIST_DIR).
+    '.next-*/**',
     'out/**',
     'build/**',
     'next-env.d.ts',

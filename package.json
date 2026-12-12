@@ -14,7 +14,11 @@
     "format:check": "prettier --check .",
     "test": "tsx --test 'lib/**/*.test.ts'",
     "check": "tsc --noEmit && eslint && prettier --check . && npm test",
-    "db:backup": "tsx scripts/backup-db.ts"
+    "db:backup": "tsx scripts/backup-db.ts",
+    "app:install": "node scripts/app/install.mjs",
+    "app:uninstall": "node scripts/app/install.mjs --uninstall",
+    "app:update": "launchctl kickstart gui/$(id -u)/com.lingoflow.update",
+    "app:status": "node scripts/app/status.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.3.0",
