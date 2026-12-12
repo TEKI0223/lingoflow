@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { BookOpen, Loader2, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
+  entryToShowOnOpen,
   groupEntries,
   searchEntries,
   type DictionaryEntry,
@@ -58,10 +59,12 @@ export function DictionaryBrowser({ width, searchRef }: DictionaryBrowserProps) 
       ?.scrollIntoView({ block: 'nearest' });
   }, [dict.selectedKey, groupMode]);
 
-  // Opening the window after new lookups were made: show them first. With
-  // nothing new, the list stays where it was left.
+  // Opening the window after new lookups were made: show them first (the newest one open, not
+  // the entry read last time). With nothing new, the list stays where it was left.
   useEffect(() => {
     if (dict.openCount === 0 || dict.freshKeys.size === 0) return;
+    const next = entryToShowOnOpen(dict.entries, dict.freshKeys, dict.selectedKey);
+    if (next !== dict.selectedKey) dict.selectEntry(next);
     const list = listRef.current;
     if (!list) return;
     if (groupMode === 'recent' && !query.trim()) {

@@ -246,3 +246,19 @@ export function findExpressionsContaining(
         [entry.key, ...entry.seenAs].some((text) => text.split(' ').includes(word))),
   );
 }
+
+/**
+ * The entry to show when the window opens: the newest entry with lookups made since it was last
+ * open, else the one that was open before (null shows the list).
+ */
+export function entryToShowOnOpen(
+  entries: DictionaryEntry[],
+  freshKeys: ReadonlySet<string>,
+  selectedKey: string | null,
+): string | null {
+  let newest: DictionaryEntry | null = null;
+  for (const entry of entries) {
+    if (freshKeys.has(entry.key) && (!newest || entry.latestAt > newest.latestAt)) newest = entry;
+  }
+  return newest?.key ?? selectedKey;
+}

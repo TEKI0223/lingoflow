@@ -1,6 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildEntries, findExpressionsContaining, searchEntries } from './entries';
+import {
+  buildEntries,
+  entryToShowOnOpen,
+  findExpressionsContaining,
+  searchEntries,
+} from './entries';
 import type { DictionaryLookup } from '@/types/lookup';
 
 function lookup(over: Partial<DictionaryLookup>): DictionaryLookup {
@@ -108,5 +113,26 @@ describe('findExpressionsContaining', () => {
     assert.deepEqual(keys('the'), []);
     assert.deepEqual(keys('accustomed to'), []);
     assert.deepEqual(keys('custom'), []);
+  });
+});
+
+describe('entryToShowOnOpen', () => {
+  const entries = buildEntries([
+    lookup({ id: 'a', canonicalForm: 'tenure', createdAt: '2026-12-10T00:00:00.000Z' }),
+    lookup({ id: 'b', canonicalForm: 'liaise', createdAt: '2026-12-11T00:00:00.000Z' }),
+    lookup({ id: 'c', canonicalForm: 'formidable', createdAt: '2026-12-12T00:00:00.000Z' }),
+  ]);
+
+  it('opens the newest new entry instead of the one left open', () => {
+    assert.equal(
+      entryToShowOnOpen(entries, new Set(['liaise', 'formidable']), 'tenure'),
+      'formidable',
+    );
+    assert.equal(entryToShowOnOpen(entries, new Set(['liaise']), 'tenure'), 'liaise');
+  });
+
+  it('keeps the entry left open (or the list) when nothing is new', () => {
+    assert.equal(entryToShowOnOpen(entries, new Set(), 'tenure'), 'tenure');
+    assert.equal(entryToShowOnOpen(entries, new Set(), null), null);
   });
 });
