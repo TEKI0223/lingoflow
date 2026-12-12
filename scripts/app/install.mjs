@@ -59,11 +59,25 @@ ${extra}
 `;
 }
 
+function isLoaded(label) {
+  try {
+    execFileSync('/bin/launchctl', ['print', `${domain}/${label}`], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Removes a job and waits until it is gone: bootout returns before a running job has exited. */
 function unload(label) {
   try {
     execFileSync('/bin/launchctl', ['bootout', `${domain}/${label}`], { stdio: 'ignore' });
   } catch {
     // Not loaded.
+  }
+  const deadline = Date.now() + 15_000;
+  while (isLoaded(label) && Date.now() < deadline) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
   }
 }
 
