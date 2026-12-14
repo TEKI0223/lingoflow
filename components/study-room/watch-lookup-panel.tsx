@@ -39,8 +39,10 @@ export function WatchLookupPanel({
     <>
       <PriorLookupHint
         selectionText={lookup.selectionText}
+        selection={lookup.selection}
         activeLookup={lookup.activeLookup}
         videoExtId={videoId}
+        onExampleAdded={lookup.showNewLookup}
       />
       {requery.preview && lookup.activeLookup ? (
         <LookupCompare

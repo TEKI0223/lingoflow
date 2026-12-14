@@ -1,5 +1,5 @@
-import { isFunctionWord, normalizeText } from '@/lib/dictionary/entries';
-import type { LookupKind } from '@/types/lookup';
+import { isFunctionWord, normalizeText, type DictionaryEntry } from '@/lib/dictionary/entries';
+import type { DictionaryLookup, LookupKind } from '@/types/lookup';
 
 /**
  * Senses of the learner's entries offered to the AI on a lookup, so the same meaning is filed
@@ -76,4 +76,42 @@ export function resolveSenseRef(
   const candidate = candidates[Number(match[1]) - 1];
   if (!candidate) return null;
   return normalizeText(candidate.canonicalForm) === normalizeText(canonicalForm) ? candidate : null;
+}
+
+/** One sense met before, with its examples, for the "looked up before" hint. */
+export interface SenseSummary {
+  /** Null for lookups made before senses (no events can be recorded on them). */
+  senseId: string | null;
+  canonicalForm: string;
+  definition: string;
+  partOfSpeech: string | null;
+  /** Newest first. */
+  examples: DictionaryLookup[];
+}
+
+/**
+ * The senses of some entries, from their lookups (leaving out `excludeId`), the sense met most
+ * recently first. A lookup with no sense is a sense of its own.
+ */
+export function summarizeSenses(entries: DictionaryEntry[], excludeId?: string): SenseSummary[] {
+  const bySense = new Map<string, SenseSummary>();
+  for (const entry of entries) {
+    for (const lookup of entry.occurrences) {
+      if (lookup.id === excludeId) continue;
+      const key = lookup.sense ? `sense:${lookup.sense.id}` : `lookup:${lookup.id}`;
+      const summary = bySense.get(key);
+      if (summary) summary.examples.push(lookup);
+      else
+        bySense.set(key, {
+          senseId: lookup.sense?.id ?? null,
+          canonicalForm: entry.canonicalForm,
+          definition: lookup.sense?.definition ?? '',
+          partOfSpeech: lookup.sense?.partOfSpeech ?? lookup.partOfSpeech,
+          examples: [lookup],
+        });
+    }
+  }
+  const out = [...bySense.values()];
+  for (const s of out) s.examples.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return out.sort((a, b) => b.examples[0].createdAt.localeCompare(a.examples[0].createdAt));
 }

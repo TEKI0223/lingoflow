@@ -42,7 +42,7 @@ export function LookupEditForm({ lookup, onSave, onClose }: LookupEditFormProps)
   });
 
   const saveEdit = async () => {
-    if (!draft.explanation.trim()) return setError(t('explanationRequired'));
+    if (!draft.explanation.trim() && lookup.explanation) return setError(t('explanationRequired'));
     if (!draft.canonicalForm.trim()) return setError(t('canonicalRequired'));
     setBusy(true);
     setError(null);

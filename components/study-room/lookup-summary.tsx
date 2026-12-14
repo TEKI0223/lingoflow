@@ -114,7 +114,11 @@ export function LookupBody({
     <>
       {lookup.sense && <SenseDefinition sense={lookup.sense} action={senseAction} />}
       {lookup.question && <LookupQuestion question={lookup.question} />}
-      <p className="whitespace-pre-wrap leading-relaxed text-white/95">{lookup.explanation}</p>
+      {lookup.explanation ? (
+        <p className="whitespace-pre-wrap leading-relaxed text-white/95">{lookup.explanation}</p>
+      ) : (
+        <p className="text-xs text-white/45">{t('noExplanation')}</p>
+      )}
       <CollocationList lookup={lookup} />
       {lookup.usageNote && (
         <p className="whitespace-pre-wrap text-xs leading-relaxed text-white/70">

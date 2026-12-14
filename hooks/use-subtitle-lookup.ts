@@ -412,6 +412,14 @@ export function useSubtitleLookup({
     setActiveLookupId(id);
   }, []);
 
+  /** Shows a lookup saved without the AI (an example added from the hint) and opens its card. */
+  const showNewLookup = useCallback((lookup: WordLookup) => {
+    setLookups((prev) => (prev.some((l) => l.id === lookup.id) ? prev : [...prev, lookup]));
+    anchorRef.current = null;
+    setSelection([]);
+    setActiveLookupId(lookup.id);
+  }, []);
+
   /** Puts a lookup saved elsewhere (e.g. a re-query's result) in place of the old one. */
   const replaceInState = useCallback((updated: WordLookup) => {
     setLookups((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
@@ -458,6 +466,7 @@ export function useSubtitleLookup({
     /** The lookups the selection was split into, while one of them is open (2 or more). */
     splitLookups: splitLookups.length > 1 ? splitLookups : null,
     openLookup,
+    showNewLookup,
     saveEdit,
     replaceInState,
     deleteActive,

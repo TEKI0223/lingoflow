@@ -231,4 +231,11 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_user_sense_events_sense ON user_sense_events(user_id, sense_id, created_at)`,
     ],
   },
+  {
+    version: 7,
+    name: 'where a familiarity event happened',
+    // The words the learner had selected ([{"s", "w"}, ...], JSON), with video_id: the place to
+    // go back to, and what "add as example" saves.
+    statements: [`ALTER TABLE user_sense_events ADD COLUMN tokens TEXT`],
+  },
 ];

@@ -219,7 +219,8 @@
     "senseCurrent": "当前",
     "senseLoadFailed": "义项加载失败",
     "senseDefinition": "英文释义",
-    "senseDefinitionHint": "这个意思的所有例子共用；中文释义只属于这一句"
+    "senseDefinitionHint": "这个意思的所有例子共用；中文释义只属于这一句",
+    "noExplanation": "还没有中文释义：点「编辑」写一句"
   },
   "dictionary": {
     "title": "随手词典",
@@ -260,9 +261,22 @@
     "seenBefore": "之前查过 {count} 次",
     "seenBeforeOther": "另外还查过 {count} 次",
     "inExpressions": "查过包含它的表达",
-    "moreExpressions": "等另外 {count} 个",
     "latestFrom": "最近一次：{source} {time}",
     "viewInDictionary": "在词典中查看",
-    "freshBadge": "新"
+    "freshBadge": "新",
+    "forgot": "又忘了",
+    "forgotHint": "看了释义才想起来（记一次，熟悉度会降低）",
+    "remembered": "想起来了",
+    "rememberedHint": "看到就记得（记一次，熟悉度会提高）",
+    "recordedForgot": "记下了：又忘了",
+    "recordedRemembered": "记下了：想起来了",
+    "addExample": "加为例子",
+    "addExampleHint": "把这一句存成这个意思的例子（不调 AI，中文释义可以自己写）",
+    "exampleAdded": "已加为例子",
+    "undo": "撤销",
+    "showExplanation": "看当时的中文释义",
+    "moreSenses": "还有 {count} 个意思",
+    "noSense": "（还没有义项）",
+    "eventFailed": "没记上"
   }
 }

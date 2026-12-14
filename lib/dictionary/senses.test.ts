@@ -4,8 +4,11 @@ import {
   formatSenseCandidates,
   pickSenseCandidates,
   resolveSenseRef,
+  summarizeSenses,
   type SenseCandidate,
 } from '@/lib/dictionary/senses';
+import { buildEntries } from '@/lib/dictionary/entries';
+import type { DictionaryLookup, LookupSense } from '@/types/lookup';
 
 function sense(
   id: string,
@@ -82,5 +85,75 @@ describe('resolveSenseRef', () => {
     assert.equal(resolveSenseRef('S3', 'run', candidates), null);
     assert.equal(resolveSenseRef('S2', 'run', candidates), null);
     assert.equal(resolveSenseRef('run1', 'run', candidates), null);
+  });
+});
+
+function lookup(
+  id: string,
+  createdAt: string,
+  sense: Partial<LookupSense> | null,
+  canonicalForm = 'run',
+) {
+  return {
+    id,
+    selectedText: canonicalForm,
+    tokens: [],
+    startTime: 0,
+    endTime: 1,
+    sentence: 's',
+    canonicalForm,
+    kind: 'word',
+    partOfSpeech: 'verb',
+    explanation: `explanation ${id}`,
+    usageNote: null,
+    collocations: [],
+    components: [canonicalForm],
+    forms: [],
+    model: null,
+    userEdited: false,
+    createdAt,
+    subtitleFix: null,
+    question: null,
+    sense: sense && {
+      id: 'x',
+      definition: '',
+      partOfSpeech: 'verb',
+      userEdited: false,
+      examples: 1,
+      ordinal: 1,
+      entrySenses: 1,
+      ...sense,
+    },
+    videoExtId: 'v',
+    videoTitle: null,
+  } as DictionaryLookup;
+}
+
+describe('summarizeSenses', () => {
+  const lookups = [
+    lookup('a', '2026-12-01T00:00:00Z', { id: 's1', definition: 'to move fast' }),
+    lookup('b', '2026-12-03T00:00:00Z', { id: 's2', definition: 'to manage' }),
+    lookup('c', '2026-12-05T00:00:00Z', { id: 's1', definition: 'to move fast' }),
+    lookup('d', '2026-12-02T00:00:00Z', null),
+  ];
+
+  test('groups lookups by sense, the sense met most recently first, examples newest first', () => {
+    const senses = summarizeSenses(buildEntries(lookups));
+    assert.deepEqual(
+      senses.map((s) => [s.senseId, s.definition, s.examples.map((e) => e.id)]),
+      [
+        ['s1', 'to move fast', ['c', 'a']],
+        ['s2', 'to manage', ['b']],
+        [null, '', ['d']],
+      ],
+    );
+  });
+
+  test('leaves out the lookup being shown', () => {
+    const senses = summarizeSenses(buildEntries(lookups), 'b');
+    assert.deepEqual(
+      senses.map((s) => s.senseId),
+      ['s1', null],
+    );
   });
 });

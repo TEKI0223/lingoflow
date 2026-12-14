@@ -86,7 +86,9 @@ export function OccurrenceCard({ lookup, onJump }: OccurrenceCardProps) {
   };
 
   const save = async () => {
-    if (!draft.explanation.trim()) return setError(tl('explanationRequired'));
+    if (!draft.explanation.trim() && lookup.explanation) {
+      return setError(tl('explanationRequired'));
+    }
     if (!draft.canonicalForm.trim()) return setError(tl('canonicalRequired'));
     setBusy(true);
     setError(null);
@@ -157,7 +159,11 @@ export function OccurrenceCard({ lookup, onJump }: OccurrenceCardProps) {
               {lookup.sense.definition}
             </p>
           )}
-          <p className="whitespace-pre-wrap text-sm leading-relaxed">{lookup.explanation}</p>
+          {lookup.explanation ? (
+            <p className="whitespace-pre-wrap text-sm leading-relaxed">{lookup.explanation}</p>
+          ) : (
+            <p className="text-xs text-muted-foreground">{tl('noExplanation')}</p>
+          )}
           {lookup.usageNote && (
             <p className="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
               <span className="mr-1 opacity-70">{tl('usageNote')}</span>

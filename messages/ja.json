@@ -219,7 +219,8 @@
     "senseCurrent": "現在",
     "senseLoadFailed": "語義を読み込めませんでした",
     "senseDefinition": "英語の定義",
-    "senseDefinitionHint": "この語義のすべての例で共有されます。下の説明はこの文だけのものです"
+    "senseDefinitionHint": "この語義のすべての例で共有されます。下の説明はこの文だけのものです",
+    "noExplanation": "まだ説明がありません。「編集」で書けます"
   },
   "dictionary": {
     "title": "ポケット辞書",
@@ -260,9 +261,22 @@
     "seenBefore": "以前に {count} 回調べました",
     "seenBeforeOther": "ほかに {count} 回調べています",
     "inExpressions": "これを含む表現を検索済み",
-    "moreExpressions": "ほか {count} 件",
     "latestFrom": "前回：{source} {time}",
     "viewInDictionary": "辞書で見る",
-    "freshBadge": "新着"
+    "freshBadge": "新着",
+    "forgot": "忘れてた",
+    "forgotHint": "定義を見て思い出した（記録すると習熟度が下がります）",
+    "remembered": "覚えてた",
+    "rememberedHint": "見てすぐ分かった（記録すると習熟度が上がります）",
+    "recordedForgot": "記録しました：忘れてた",
+    "recordedRemembered": "記録しました：覚えてた",
+    "addExample": "例に追加",
+    "addExampleHint": "この文をこの意味の例として保存します（AI は使いません。説明は自分で書けます）",
+    "exampleAdded": "例に追加しました",
+    "undo": "取り消す",
+    "showExplanation": "当時の説明を見る",
+    "moreSenses": "ほかに {count} 個の意味",
+    "noSense": "（語義なし）",
+    "eventFailed": "記録できませんでした"
   }
 }

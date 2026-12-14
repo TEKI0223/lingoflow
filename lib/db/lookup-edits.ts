@@ -83,7 +83,8 @@ export async function updateLookup(id: string, payload: LookupEditPayload): Prom
 
   const explanation = cleanText(payload.explanation, 4000);
   if (explanation !== undefined) {
-    if (!explanation) throw new Error('Explanation cannot be empty');
+    // An example saved without the AI starts with none; others must keep one.
+    if (!explanation && row.explanation) throw new Error('Explanation cannot be empty');
     patch.explanation = explanation;
   }
   if (payload.usageNote !== undefined) {

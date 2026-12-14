@@ -128,7 +128,9 @@ export function DictionaryBrowser({ width, searchRef }: DictionaryBrowserProps) 
               </span>
             )}
           </div>
-          <p className="truncate text-xs text-muted-foreground">{latest.explanation}</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {latest.explanation || latest.sense?.definition}
+          </p>
         </button>
       </li>
     );

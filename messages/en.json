@@ -219,7 +219,8 @@
     "senseCurrent": "Current",
     "senseLoadFailed": "Could not load the senses",
     "senseDefinition": "English definition",
-    "senseDefinitionHint": "Shared by every example of this sense; the explanation below is about this sentence only"
+    "senseDefinitionHint": "Shared by every example of this sense; the explanation below is about this sentence only",
+    "noExplanation": "No explanation yet: write one with Edit"
   },
   "dictionary": {
     "title": "Pocket dictionary",
@@ -260,9 +261,22 @@
     "seenBefore": "{count, plural, one {Looked up once before} other {Looked up # times before}}",
     "seenBeforeOther": "{count, plural, one {Also looked up once elsewhere} other {Also looked up # times elsewhere}}",
     "inExpressions": "Looked up in",
-    "moreExpressions": "and {count} more",
     "latestFrom": "Last time: {source} {time}",
     "viewInDictionary": "View in dictionary",
-    "freshBadge": "New"
+    "freshBadge": "New",
+    "forgot": "Forgot",
+    "forgotHint": "Needed the definition to remember it (lowers familiarity)",
+    "remembered": "Remembered",
+    "rememberedHint": "Knew it on sight (raises familiarity)",
+    "recordedForgot": "Noted: forgot",
+    "recordedRemembered": "Noted: remembered",
+    "addExample": "Add as example",
+    "addExampleHint": "Save this sentence as an example of this sense (no AI; you can write the explanation)",
+    "exampleAdded": "Added as an example",
+    "undo": "Undo",
+    "showExplanation": "Show the explanation from then",
+    "moreSenses": "{count, plural, one {# more sense} other {# more senses}}",
+    "noSense": "(no sense yet)",
+    "eventFailed": "Not saved"
   }
 }

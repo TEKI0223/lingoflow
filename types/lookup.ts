@@ -21,6 +21,10 @@ export interface LookupSense {
   entrySenses: number;
 }
 
+/** Familiarity events on a sense: needed the old definition again, or knew it on sight. */
+export const SENSE_EVENT_KINDS = ['forgot', 'remembered'] as const;
+export type SenseEventKind = (typeof SENSE_EVENT_KINDS)[number];
+
 /** A sense of the lookup's entry, offered when moving the lookup to another sense. */
 export interface EntrySense {
   id: string;
