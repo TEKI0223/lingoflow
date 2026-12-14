@@ -220,7 +220,11 @@
     "senseLoadFailed": "Could not load the senses",
     "senseDefinition": "English definition",
     "senseDefinitionHint": "Shared by every example of this sense; the explanation below is about this sentence only",
-    "noExplanation": "No explanation yet: write one with Edit"
+    "noExplanation": "No explanation yet: write one with Edit",
+    "requeryQuestionHint": "Change or clear the question · Enter to look up · Esc to cancel",
+    "compareEditHint": "Copy over anything useful from the other card; it is dropped when you save",
+    "compareSave": "Save",
+    "compareBack": "Choose again"
   },
   "dictionary": {
     "title": "Pocket dictionary",

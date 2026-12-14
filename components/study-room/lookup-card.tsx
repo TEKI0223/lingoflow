@@ -23,6 +23,7 @@ import type { LookupEditPayload, WordLookup } from '@/types/lookup';
 import { LookupEditForm } from './lookup-edit-form';
 import { LookupBody } from './lookup-summary';
 import { SenseSwitcher } from './sense-switcher';
+import { RequeryQuestion } from './requery-question';
 import type { LookupStatus } from '@/hooks/use-subtitle-lookup';
 import { useClaudeQuota } from '@/lib/ai/quota-store';
 import { reportedWith } from '@/lib/ai/claude-quota';
@@ -56,7 +57,11 @@ interface LookupCardProps {
   onRequeryAdjust: () => Promise<void>;
   onUndoCorrection: () => Promise<void>;
   /** Looks the saved lookup's words up again, to compare before replacing it. */
-  requery: { run: () => Promise<void>; loading: boolean; error: string | null };
+  requery: {
+    run: (question: string | null) => Promise<void>;
+    loading: boolean;
+    error: string | null;
+  };
   /** Opens the editor for the subtitle line the lookup is on. */
   onEditSubtitle: () => void;
   /** Set when the selection is one run of words on one line: replace just those words. */
@@ -108,6 +113,8 @@ export function LookupCard({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  // Asking which question to re-query with (for this lookup).
+  const [requeryFor, setRequeryFor] = useState<string | null>(null);
   // Leave edit/delete state when a different lookup is shown.
   useEffect(() => {
     setEditing(false);
@@ -323,6 +330,16 @@ export function LookupCard({
               )
             }
           />
+          {requeryFor === lookup.id && !requery.loading && (
+            <RequeryQuestion
+              initial={lookup.question}
+              onRun={(question) => {
+                setRequeryFor(null);
+                void requery.run(question);
+              }}
+              onCancel={() => setRequeryFor(null)}
+            />
+          )}
           <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-2">
             <button
               type="button"
@@ -337,8 +354,9 @@ export function LookupCard({
             </span>
             <button
               type="button"
-              onClick={() => void requery.run()}
+              onClick={() => setRequeryFor((id) => (id === lookup.id ? null : lookup.id))}
               disabled={busy || requery.loading}
+              aria-expanded={requeryFor === lookup.id}
               title={t('requeryHint')}
               className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] text-white/55 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
             >

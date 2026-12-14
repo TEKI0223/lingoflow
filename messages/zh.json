@@ -220,7 +220,11 @@
     "senseLoadFailed": "义项加载失败",
     "senseDefinition": "英文释义",
     "senseDefinitionHint": "这个意思的所有例子共用；中文释义只属于这一句",
-    "noExplanation": "还没有中文释义：点「编辑」写一句"
+    "noExplanation": "还没有中文释义：点「编辑」写一句",
+    "requeryQuestionHint": "可以改问题或清空 · Enter 查询 · Esc 取消",
+    "compareEditHint": "可以把另一张里有用的内容抄过来；保存后另一张就丢掉了",
+    "compareSave": "保存",
+    "compareBack": "重新选"
   },
   "dictionary": {
     "title": "随手词典",

@@ -220,7 +220,11 @@
     "senseLoadFailed": "語義を読み込めませんでした",
     "senseDefinition": "英語の定義",
     "senseDefinitionHint": "この語義のすべての例で共有されます。下の説明はこの文だけのものです",
-    "noExplanation": "まだ説明がありません。「編集」で書けます"
+    "noExplanation": "まだ説明がありません。「編集」で書けます",
+    "requeryQuestionHint": "質問は変更・削除できます · Enter で検索 · Esc で取消",
+    "compareEditHint": "もう一方のカードから役立つ内容を写せます。保存するともう一方は破棄されます",
+    "compareSave": "保存",
+    "compareBack": "選び直す"
   },
   "dictionary": {
     "title": "ポケット辞書",

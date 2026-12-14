@@ -99,6 +99,8 @@ export interface LookupReplacement {
   components: string[];
   model: string | null;
   subtitleFix: SubtitleFix | null;
+  /** The question the re-query was asked with. */
+  question: string | null;
   /** The sense the re-query chose (an existing one's id, or 'new' with its definition). */
   senseId: string;
   senseDefinition: string;

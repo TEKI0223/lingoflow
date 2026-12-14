@@ -219,6 +219,7 @@ export async function replaceLookupResult(
     components: toJson(components),
     model: cleanText(replacement.model, 120) || null,
     subtitle_fix: subtitleFixColumn(replacement.subtitleFix),
+    question: cleanText(replacement.question, MAX_QUESTION_LENGTH) || null,
     user_edited: 0,
     updated_at: nowIso(),
     vocabulary_id: vocabularyId,
