@@ -45,6 +45,8 @@
 
 ## 数据的约定
 
+- 播放进度存在数据库（`user_progress`，12-14 起；以前在浏览器 localStorage 里，不分用户）：看视频时每几秒存一次位置和 `watched_at`，打开视频时从这里恢复。首页按 `watched_at`（没看过的按添加时间）排序，默认只显示没看完的；「已看完」（`completed`）只能手动标、可取消，不按进度自动判断（12-14 用户决定：不会 100% 看完视频）。视频库不分页，全部一次读出（本地、几百个）。
+
 - 视频库（`videos`、`transcripts`）所有用户共享；`user_*` 表按 `user_id` 归属。共享记录的改动不能覆盖用户自己的数据。
 - 改表结构：在 `lib/db/schema.ts` 末尾追加一个新的编号迁移（启动时会自动应用），不要修改已经发布的迁移。改动会影响已有学习记录时，先确认迁移方式。
 - SQLite 约定：id 是 UUID 文本，时间是 ISO-8601 UTC 文本，JSON 和数组存成 JSON 文本，布尔值用 0/1。SQL 一律用 `?` 传参，不要拼接用户输入。数据库访问都放在 `lib/db`。
@@ -61,7 +63,7 @@
 - **先找现成的。** 写新 helper 之前，先在 `lib/`、`hooks/`、`components/` 里找有没有能直接用的。
 - **删干净。** 功能被替换或关掉时，把用不到的代码、文案、类型和路由一起删掉，不要留着“以后可能用”。
 - **文件别太大。** 改动顺带让文件超过约 500 行时，把独立的部分拆出去。
-- **纯逻辑要配测试**：`*.test.ts` 放在 `lib/` 里被测文件旁边，用 Node 自带的 `node:test`（`npm test` 运行 `lib/**/*.test.ts`）。已有测试的有：字幕分词与位置、改字幕后的词对齐、选区对齐、逐词切句、局域网判断、视频页模式路由、剧场字幕行的选取、字幕修正建议（`lib/utils/subtitle-fix.ts`）、搭配的清理和编辑格式（`lib/utils/collocations.ts`）、CLI 输出和额度的解析（`lib/ai/claude-quota.ts`）、词典的搭配汇总、搜索、选词时找查过的短语和打开时显示哪个词条（`lib/dictionary/entries.ts`）、查词时的候选义项、AI 选择的检查和提示里的义项汇总（`lib/dictionary/senses.ts`）、补义项的提示和回答检查（`lib/dictionary/sense-backfill.ts`）、数据库 schema（外键级联、唯一约束、迁移 2 的数据清理、义项和熟悉度事件）。改了有测试的模块，就要更新测试；新写的纯逻辑也要加测试；修 bug 时先补一个能复现它的测试。
+- **纯逻辑要配测试**：`*.test.ts` 放在 `lib/` 里被测文件旁边，用 Node 自带的 `node:test`（`npm test` 运行 `lib/**/*.test.ts`）。已有测试的有：字幕分词与位置、改字幕后的词对齐、选区对齐、逐词切句、局域网判断、视频页模式路由、播放进度的恢复位置（`lib/utils/playback-progress.ts`）、剧场字幕行的选取、字幕修正建议（`lib/utils/subtitle-fix.ts`）、搭配的清理和编辑格式（`lib/utils/collocations.ts`）、CLI 输出和额度的解析（`lib/ai/claude-quota.ts`）、词典的搭配汇总、搜索、选词时找查过的短语和打开时显示哪个词条（`lib/dictionary/entries.ts`）、查词时的候选义项、AI 选择的检查和提示里的义项汇总（`lib/dictionary/senses.ts`）、补义项的提示和回答检查（`lib/dictionary/sense-backfill.ts`）、数据库 schema（外键级联、唯一约束、迁移 2 的数据清理、义项和熟悉度事件）。改了有测试的模块，就要更新测试；新写的纯逻辑也要加测试；修 bug 时先补一个能复现它的测试。
 - 界面文案放进 `messages/{zh,en,ja}.json`，三种语言都要更新。
 - 用 `@/` 路径别名导入，保持现有的 server / client component 边界。
 - 改完运行 `npm run check`（类型检查、lint、格式检查、测试），全部通过才算完成。

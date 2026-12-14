@@ -33,6 +33,8 @@ import type { TranscriptSegment } from '@/types/transcript';
 
 interface WatchRoomProps {
   videoId: string;
+  /** Where the user left off last time. */
+  initialPosition: number;
   title?: string | null;
   videoUrl: string;
   segments: TranscriptSegment[];
@@ -52,6 +54,7 @@ const LAYOUT_STORAGE_KEY = 'lingo-watch-layout';
  */
 export function WatchRoom({
   videoId,
+  initialPosition,
   title,
   videoUrl,
   segments: initialSegments,
@@ -84,6 +87,7 @@ export function WatchRoom({
   const player = useVideoPlayer({ containerRef, videoUrl });
   usePlaybackProgress({
     videoId,
+    initialPosition,
     currentTime: player.currentTime,
     duration: player.duration,
     isReady: player.isReady,

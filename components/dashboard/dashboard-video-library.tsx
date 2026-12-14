@@ -14,30 +14,37 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { VideoCard, type VideoCardData } from '@/components/video/video-card';
-import { deleteVideo, fetchVideosPage } from '@/app/actions/videos';
+import { deleteVideo, setVideoFinished } from '@/app/actions/videos';
 import { parseVideoEntryMode, type VideoEntryMode } from '@/lib/study-room/study-mode-routing';
 
-const PAGE_SIZE = 24;
 const ENTRY_MODE_STORAGE_KEY = 'lingoflow-dashboard-entry-mode';
 const COLLAPSED_CHANNEL_COUNT = 6;
 
 interface DashboardVideoLibraryProps {
-  videos: VideoCardData[]; // initial SSR batch
+  /** Every video, watched (or imported) most recently first, with the user's progress. */
+  videos: VideoCardData[];
 }
 
+/**
+ * The home page library: videos not finished yet by default ("continue watching"), or only the
+ * ones marked finished. Search and the channel filter work within the shown set.
+ */
 export function DashboardVideoLibrary({ videos: initialVideos }: DashboardVideoLibraryProps) {
   const t = useTranslations('dashboard');
 
-  // Accumulated videos across pages
-  const [allVideos, setAllVideos] = useState<VideoCardData[]>(initialVideos);
-  const [hasMore, setHasMore] = useState(initialVideos.length >= PAGE_SIZE);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [libraryVideos, setLibraryVideos] = useState<VideoCardData[]>(initialVideos);
+  const [showFinished, setShowFinished] = useState(false);
+  const allVideos = useMemo(
+    () => libraryVideos.filter((v) => (v.finished === 1) === showFinished),
+    [libraryVideos, showFinished],
+  );
+  const finishedCount = useMemo(
+    () => libraryVideos.filter((v) => v.finished === 1).length,
+    [libraryVideos],
+  );
   const [deleteTarget, setDeleteTarget] = useState<VideoCardData | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeletePending, startDeleteTransition] = useTransition();
-  // Only show the "load more" footer after the user has explicitly requested more.
-  // This avoids showing "All videos loaded" to users whose library fits in one page.
-  const [hasEverLoadedMore, setHasEverLoadedMore] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSource, setSelectedSource] = useState<string | null>(null);
@@ -49,6 +56,8 @@ export function DashboardVideoLibrary({ videos: initialVideos }: DashboardVideoL
   useEffect(() => {
     const saved = localStorage.getItem('dashboard-view-mode');
     if (saved === 'grid' || saved === 'channels') {
+      // Saved choices are read after hydration (the server cannot see localStorage).
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setViewMode(saved);
     }
     setEntryMode(parseVideoEntryMode(localStorage.getItem(ENTRY_MODE_STORAGE_KEY)));
@@ -65,16 +74,15 @@ export function DashboardVideoLibrary({ videos: initialVideos }: DashboardVideoL
     localStorage.setItem('dashboard-view-mode', mode);
   };
 
-  const handleLoadMore = async () => {
-    setLoadingMore(true);
-    try {
-      const next = await fetchVideosPage(allVideos.length, PAGE_SIZE);
-      setAllVideos((prev) => [...prev, ...next]);
-      setHasMore(next.length >= PAGE_SIZE);
-      setHasEverLoadedMore(true);
-    } finally {
-      setLoadingMore(false);
-    }
+  /** Marks a video finished (or not); it moves to the other list at once. */
+  const handleToggleFinished = (video: VideoCardData) => {
+    const finished = video.finished !== 1;
+    const apply = (value: number) =>
+      setLibraryVideos((prev) =>
+        prev.map((v) => (v.id === video.id ? { ...v, finished: value } : v)),
+      );
+    apply(finished ? 1 : 0);
+    setVideoFinished(video.id, finished).catch(() => apply(finished ? 0 : 1));
   };
 
   const handleDeleteRequest = (video: VideoCardData) => {
@@ -94,7 +102,7 @@ export function DashboardVideoLibrary({ videos: initialVideos }: DashboardVideoL
         return;
       }
 
-      setAllVideos((prev) => prev.filter((video) => video.id !== target.id));
+      setLibraryVideos((prev) => prev.filter((video) => video.id !== target.id));
       setDeleteTarget(null);
       setDeleteError(null);
     });
@@ -162,30 +170,45 @@ export function DashboardVideoLibrary({ videos: initialVideos }: DashboardVideoL
       if (!groups.has(ch)) groups.set(ch, []);
       groups.get(ch)!.push(v);
     });
-    // Sort groups by the most recent video's created_at
-    return Array.from(groups.entries()).sort(([, a], [, b]) => {
-      const latestA = new Date(a[0].created_at).getTime();
-      const latestB = new Date(b[0].created_at).getTime();
-      return latestB - latestA;
-    });
+    // Videos come most recently watched first, so the groups keep that order.
+    return Array.from(groups.entries());
   }, [filteredVideos]);
 
   const isEmpty = filteredVideos.length === 0;
 
-  // "Load more" footer: show only when not actively filtering/searching
-  // (search/channel filter work on loaded data — loading more only makes sense
-  // when browsing all videos)
-  const isFiltering = !!selectedSource || !!selectedChannel || searchQuery.trim() !== '';
-
   return (
     <section>
       {/* Section header */}
-      <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2 mb-4">
-        <Tv2 className="h-4 w-4" />
-        {t('recentImports')}
-      </h2>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+          <Tv2 className="h-4 w-4" />
+          {showFinished ? t('finishedVideos') : t('continueWatching')}
+        </h2>
+        <div className="ml-auto flex items-center gap-1 rounded-lg border border-border bg-background p-1 text-xs">
+          {[false, true].map((finished) => (
+            <button
+              key={String(finished)}
+              type="button"
+              onClick={() => {
+                setShowFinished(finished);
+                setSelectedChannel(null);
+              }}
+              aria-pressed={showFinished === finished}
+              className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                showFinished === finished
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+              }`}
+            >
+              {finished
+                ? t('showFinished', { count: finishedCount })
+                : t('showUnfinished', { count: libraryVideos.length - finishedCount })}
+            </button>
+          ))}
+        </div>
+      </div>
 
-      {allVideos.length === 0 ? (
+      {libraryVideos.length === 0 ? (
         /* Empty state when no videos at all */
         <div className="flex flex-col items-center justify-center py-20 text-center text-muted-foreground">
           <div className="rounded-full bg-muted p-6 mb-4">
@@ -376,6 +399,7 @@ export function DashboardVideoLibrary({ videos: initialVideos }: DashboardVideoL
                   entryMode={entryMode}
                   onDelete={handleDeleteRequest}
                   isDeleting={isDeletePending && deleteTarget?.id === video.id}
+                  onToggleFinished={handleToggleFinished}
                 />
               ))}
             </div>
@@ -400,36 +424,13 @@ export function DashboardVideoLibrary({ videos: initialVideos }: DashboardVideoL
                           entryMode={entryMode}
                           onDelete={handleDeleteRequest}
                           isDeleting={isDeletePending && deleteTarget?.id === video.id}
+                          onToggleFinished={handleToggleFinished}
                         />
                       </div>
                     ))}
                   </div>
                 </div>
               ))}
-            </div>
-          )}
-
-          {/* ── Load more / end of list ── */}
-          {!isFiltering && (hasMore || hasEverLoadedMore) && (
-            <div className="flex justify-center mt-10">
-              {hasMore ? (
-                <button
-                  onClick={handleLoadMore}
-                  disabled={loadingMore}
-                  className="inline-flex items-center gap-2 px-5 py-2 rounded-lg border border-border text-sm text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {loadingMore ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      {t('loadingMore')}
-                    </>
-                  ) : (
-                    t('loadMore')
-                  )}
-                </button>
-              ) : (
-                <p className="text-xs text-muted-foreground/50">{t('noMoreVideos')}</p>
-              )}
             </div>
           )}
         </>

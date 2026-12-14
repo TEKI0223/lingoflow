@@ -1,15 +1,8 @@
 import { getTranslations } from 'next-intl/server';
 import { VideoImportForm } from '@/components/video/video-import-form';
-import { type VideoCardData } from '@/components/video/video-card';
 import { DashboardVideoLibrary } from '@/components/dashboard/dashboard-video-library';
-import { getRecentVideos } from '@/lib/db/videos';
+import { listLibraryVideos } from '@/lib/db/videos';
 import { AlertCircle } from 'lucide-react';
-
-// ── Data fetching ──────────────────────────────────────────────────────────
-async function getImportedVideos(): Promise<VideoCardData[]> {
-  const data = await getRecentVideos(24);
-  return (data as VideoCardData[]) ?? [];
-}
 
 // ── Page ───────────────────────────────────────────────────────────────────
 export default async function DashboardPage({
@@ -20,7 +13,7 @@ export default async function DashboardPage({
   const [t, { error: errorParam }, videos] = await Promise.all([
     getTranslations('dashboard'),
     searchParams,
-    getImportedVideos(),
+    listLibraryVideos(),
   ]);
 
   return (

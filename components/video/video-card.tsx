@@ -2,8 +2,9 @@
 
 import { Link } from '@/i18n/navigation';
 import { useState } from 'react';
-import { Clock, Clapperboard, Film, PenLine, Play, Trash2 } from 'lucide-react';
+import { CheckCircle2, Clock, Clapperboard, Film, PenLine, Play, Trash2 } from 'lucide-react';
 import { formatTime } from '@/lib/utils/format';
+import { progressFraction } from '@/lib/utils/playback-progress';
 import { formatDistanceToNow } from 'date-fns';
 import { zhCN, ja, enUS, type Locale } from 'date-fns/locale';
 import { useLocale, useTranslations } from 'next-intl';
@@ -22,6 +23,13 @@ export interface VideoCardData {
   duration: number | null;
   source_type: string;
   created_at: string;
+  /** Where the current user left off (seconds), if they watched it. */
+  position: number | null;
+  /** The player's duration, for videos imported without one. */
+  progress_duration: number | null;
+  watched_at: string | null;
+  /** The current user marked it finished (0/1). */
+  finished: number;
 }
 
 const DATE_LOCALES: Record<string, Locale> = {
@@ -35,6 +43,7 @@ interface VideoCardProps {
   entryMode?: VideoEntryMode;
   onDelete?: (video: VideoCardData) => void;
   isDeleting?: boolean;
+  onToggleFinished?: (video: VideoCardData) => void;
 }
 
 const SOURCE_BADGE_STYLES: Record<string, string> = {
@@ -55,6 +64,7 @@ export function VideoCard({
   entryMode = 'watch',
   onDelete,
   isDeleting = false,
+  onToggleFinished,
 }: VideoCardProps) {
   const locale = useLocale();
   const t = useTranslations('dashboard');
@@ -66,10 +76,13 @@ export function VideoCard({
         ? `https://img.youtube.com/vi/${video.video_ext_id}/hqdefault.jpg`
         : null;
 
-  const relativeTime = formatDistanceToNow(new Date(video.created_at), {
+  const relativeTime = formatDistanceToNow(new Date(video.watched_at ?? video.created_at), {
     addSuffix: true,
     locale: DATE_LOCALES[locale] ?? enUS,
   });
+  const duration = video.duration ?? video.progress_duration;
+  const progress = progressFraction(video.position, duration);
+  const finished = video.finished === 1;
 
   const href = buildVideoModeHref(video.video_ext_id, entryMode);
 
@@ -106,6 +119,16 @@ export function VideoCard({
             </div>
           )}
 
+          {/* How far the user got */}
+          {progress !== null && !finished && (
+            <div
+              className="absolute inset-x-0 bottom-0 h-1 bg-black/40"
+              title={t('progressAt', { time: formatTime(video.position ?? 0) })}
+            >
+              <div className="h-full bg-red-500" style={{ width: `${progress * 100}%` }} />
+            </div>
+          )}
+
           {/* Play overlay */}
           <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-black/30">
             <div className="rounded-full bg-white/90 p-3 shadow-lg">
@@ -122,12 +145,16 @@ export function VideoCard({
           <div className="mt-auto flex flex-col gap-2">
             <div className="flex min-w-0 items-center gap-2 text-[10px] text-muted-foreground/60">
               <p suppressHydrationWarning className="min-w-0 truncate">
-                {relativeTime}
+                {video.watched_at
+                  ? t('watchedAgo', { time: relativeTime })
+                  : t('addedAgo', { time: relativeTime })}
               </p>
-              {video.duration != null && (
+              {duration != null && (
                 <span className="flex shrink-0 items-center gap-1 font-mono">
                   <Clock className="h-2.5 w-2.5" />
-                  {formatTime(video.duration)}
+                  {progress !== null && !finished
+                    ? `${formatTime(video.position ?? 0)} / ${formatTime(duration)}`
+                    : formatTime(duration)}
                 </span>
               )}
             </div>
@@ -166,6 +193,21 @@ export function VideoCard({
             );
           })}
         </div>
+        {onToggleFinished && (
+          <button
+            type="button"
+            onClick={() => onToggleFinished(video)}
+            title={finished ? t('unmarkFinishedHint') : t('markFinishedHint')}
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition-colors ${
+              finished
+                ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+            }`}
+          >
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            {finished ? t('finished') : t('markFinished')}
+          </button>
+        )}
       </div>
     </article>
   );

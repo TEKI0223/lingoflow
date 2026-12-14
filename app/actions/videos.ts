@@ -1,19 +1,13 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { deleteVideoById, getRecentVideos } from '@/lib/db/videos';
-import type { VideoCardData } from '@/components/video/video-card';
+import { setFinished } from '@/lib/db/progress';
+import { deleteVideoById } from '@/lib/db/videos';
 
-/**
- * Server Action: fetch the next page of dashboard videos.
- * Called from the client "Load more" button.
- */
-export async function fetchVideosPage(
-  offset: number,
-  limit: number = 24,
-): Promise<VideoCardData[]> {
-  const data = await getRecentVideos(limit, offset);
-  return data as VideoCardData[];
+/** Server Action: sets or clears the current user's "finished" mark on a video. */
+export async function setVideoFinished(videoId: string, finished: boolean): Promise<void> {
+  await setFinished(videoId, finished);
+  revalidatePath('/[locale]/dashboard', 'page');
 }
 
 export interface DeleteVideoResult {

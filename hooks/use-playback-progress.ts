@@ -1,10 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useRef } from 'react';
+import { MIN_RESUME_SECONDS, resumePosition } from '@/lib/utils/playback-progress';
 import type { PlayerState } from '@/types/video';
 
 interface UsePlaybackProgressOptions {
   videoId: string;
+  /** Where the user left off last time (saved on the server). */
+  initialPosition: number;
   currentTime: number;
   duration: number;
   isReady: boolean;
@@ -12,51 +15,28 @@ interface UsePlaybackProgressOptions {
   seekTo: (time: number) => void;
 }
 
-const MIN_RESTORE_SECONDS = 3;
-const END_BUFFER_SECONDS = 5;
 const SAVE_INTERVAL_MS = 5000;
 const MIN_SAVE_DELTA_SECONDS = 2;
 
-function getStorageKey(videoId: string) {
-  return `video-progress-${videoId}`;
-}
-
-function getLocalPosition(videoId: string): number | null {
-  try {
-    const raw = localStorage.getItem(getStorageKey(videoId));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { position?: unknown };
-    return typeof parsed.position === 'number' && Number.isFinite(parsed.position)
-      ? parsed.position
-      : null;
-  } catch {
-    return null;
+/** Sends the position to the server; with `leaving`, by beacon so it survives the page closing. */
+function sendProgress(videoId: string, position: number, duration: number, leaving = false) {
+  const body = JSON.stringify({ videoId, position, duration });
+  if (leaving && navigator.sendBeacon) {
+    navigator.sendBeacon('/api/progress', new Blob([body], { type: 'application/json' }));
+    return;
   }
+  void fetch('/api/progress', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body,
+    keepalive: true,
+  }).catch(() => undefined);
 }
 
-function setLocalPosition(videoId: string, position: number, duration: number) {
-  try {
-    localStorage.setItem(
-      getStorageKey(videoId),
-      JSON.stringify({
-        position,
-        duration,
-        updatedAt: Date.now(),
-      }),
-    );
-  } catch {
-    /* ignore storage access issues */
-  }
-}
-
-function normalizePosition(position: number, duration: number) {
-  if (!Number.isFinite(position) || position < MIN_RESTORE_SECONDS) return 0;
-  if (duration > 0 && position >= duration - END_BUFFER_SECONDS) return 0;
-  return Math.max(0, position);
-}
-
+/** Resumes a video where the user left off, and saves the position while they watch. */
 export function usePlaybackProgress({
   videoId,
+  initialPosition,
   currentTime,
   duration,
   isReady,
@@ -69,6 +49,8 @@ export function usePlaybackProgress({
   const playerStateRef = useRef(playerState);
   const lastSavedAtRef = useRef(0);
   const lastSavedPositionRef = useRef(0);
+  // Nothing is saved before the user has played: just opening a video is not watching it.
+  const startedRef = useRef(false);
 
   useEffect(() => {
     currentTimeRef.current = currentTime;
@@ -80,38 +62,34 @@ export function usePlaybackProgress({
 
   useEffect(() => {
     playerStateRef.current = playerState;
+    if (playerState === 'playing') startedRef.current = true;
   }, [playerState]);
 
   useEffect(() => {
     restoredRef.current = false;
+    startedRef.current = false;
     lastSavedAtRef.current = 0;
     lastSavedPositionRef.current = 0;
   }, [videoId]);
 
   useEffect(() => {
     if (!isReady || restoredRef.current) return;
-
-    const localPosition = getLocalPosition(videoId);
-    const position = normalizePosition(localPosition ?? 0, durationRef.current);
-
     restoredRef.current = true;
-    if (position > 0) {
-      seekTo(position);
-    }
-  }, [isReady, seekTo, videoId]);
+    const position = resumePosition(initialPosition, durationRef.current);
+    if (position > 0) seekTo(position);
+  }, [initialPosition, isReady, seekTo, videoId]);
 
-  const saveProgressLocally = useCallback(() => {
-    const rawPosition = currentTimeRef.current;
-
-    if (playerStateRef.current !== 'ended' && rawPosition < MIN_RESTORE_SECONDS) {
-      return null;
-    }
-
-    const position =
-      playerStateRef.current === 'ended' ? 0 : normalizePosition(rawPosition, durationRef.current);
-    setLocalPosition(videoId, position, durationRef.current);
-    return position;
-  }, [videoId]);
+  const save = useCallback(
+    (leaving = false) => {
+      if (!startedRef.current) return;
+      const ended = playerStateRef.current === 'ended';
+      const rawPosition = currentTimeRef.current;
+      if (!ended && rawPosition < MIN_RESUME_SECONDS) return;
+      const position = ended ? 0 : resumePosition(rawPosition, durationRef.current);
+      sendProgress(videoId, position, durationRef.current, leaving);
+    },
+    [videoId],
+  );
 
   useEffect(() => {
     if (!isReady || playerState === 'unstarted' || playerState === 'cued') return;
@@ -126,15 +104,15 @@ export function usePlaybackProgress({
 
     lastSavedAtRef.current = now;
     lastSavedPositionRef.current = currentTime;
-    saveProgressLocally();
-  }, [currentTime, isReady, playerState, saveProgressLocally]);
+    save();
+  }, [currentTime, isReady, playerState, save]);
 
   useEffect(() => {
-    const handlePageHide = () => saveProgressLocally();
+    const handlePageHide = () => save(true);
     window.addEventListener('pagehide', handlePageHide);
     return () => {
       window.removeEventListener('pagehide', handlePageHide);
-      saveProgressLocally();
+      save(true);
     };
-  }, [saveProgressLocally]);
+  }, [save]);
 }

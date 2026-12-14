@@ -238,4 +238,16 @@ export const MIGRATIONS: Migration[] = [
     // go back to, and what "add as example" saves.
     statements: [`ALTER TABLE user_sense_events ADD COLUMN tokens TEXT`],
   },
+  {
+    version: 8,
+    name: 'playback progress in the database',
+    // Progress used to live in the browser (localStorage). `last_position` is where to resume,
+    // `watched_at` when it was last saved (the home page sorts by it), `duration` the player's
+    // (some videos have none), `completed` the hand-set "finished" mark.
+    statements: [
+      `ALTER TABLE user_progress ADD COLUMN watched_at TEXT`,
+      `ALTER TABLE user_progress ADD COLUMN duration REAL`,
+      `CREATE INDEX idx_user_progress_watched ON user_progress(user_id, watched_at)`,
+    ],
+  },
 ];

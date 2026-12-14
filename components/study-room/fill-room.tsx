@@ -18,6 +18,8 @@ import type { TranscriptSegment } from '@/types/transcript';
 
 export interface FillRoomProps {
   videoId: string;
+  /** Where the user left off last time. */
+  initialPosition: number;
   videoMeta: VideoMeta;
   videoUrl: string;
   segments: TranscriptSegment[];
@@ -27,6 +29,7 @@ export interface FillRoomProps {
 /** Fill-in-the-blanks beside the video: each subtitle line becomes a row of word inputs. */
 export function FillRoom({
   videoId,
+  initialPosition,
   videoMeta,
   videoUrl,
   segments: initialSegments,
@@ -40,6 +43,7 @@ export function FillRoom({
   const player = useVideoPlayer({ containerRef, videoUrl });
   usePlaybackProgress({
     videoId,
+    initialPosition,
     currentTime: player.currentTime,
     duration: player.duration,
     isReady: player.isReady,

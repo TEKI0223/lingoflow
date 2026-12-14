@@ -44,27 +44,41 @@ export async function getVideoByExtId(videoExtId: string): Promise<VideoRow | nu
   }
 }
 
+/** A video in the home page library, with where the current user is in it. */
+export interface LibraryVideoRow extends Pick<
+  VideoRow,
+  | 'id'
+  | 'video_ext_id'
+  | 'title'
+  | 'channel_name'
+  | 'thumbnail_url'
+  | 'duration'
+  | 'source_type'
+  | 'created_at'
+> {
+  position: number | null;
+  /** The player's duration, for videos imported without one. */
+  progress_duration: number | null;
+  watched_at: string | null;
+  finished: number;
+}
+
 /**
- * Fetch a page of recently imported videos for the dashboard.
+ * Every video, the one watched (or, if never watched, imported) most recently first, with the
+ * current user's progress and "finished" mark. The library is small and local: no paging.
  */
-export async function getRecentVideos(limit: number = 24, offset: number = 0) {
+export async function listLibraryVideos(): Promise<LibraryVideoRow[]> {
+  const userId = await getCurrentUserId();
   try {
-    return await queryAll<
-      Pick<
-        VideoRow,
-        | 'id'
-        | 'video_ext_id'
-        | 'title'
-        | 'channel_name'
-        | 'thumbnail_url'
-        | 'duration'
-        | 'source_type'
-        | 'created_at'
-      >
-    >(
-      `SELECT id, video_ext_id, title, channel_name, thumbnail_url, duration, source_type, created_at
-       FROM videos ORDER BY created_at DESC LIMIT ? OFFSET ?`,
-      [limit, offset],
+    return await queryAll<LibraryVideoRow>(
+      `SELECT v.id, v.video_ext_id, v.title, v.channel_name, v.thumbnail_url, v.duration,
+              v.source_type, v.created_at,
+              p.last_position AS position, p.duration AS progress_duration, p.watched_at,
+              COALESCE(p.completed, 0) AS finished
+       FROM videos v
+       LEFT JOIN user_progress p ON p.video_id = v.id AND p.user_id = ?
+       ORDER BY COALESCE(p.watched_at, v.created_at) DESC`,
+      [userId],
     );
   } catch (err) {
     console.error('[DB: Videos] Failed to list videos:', err);
