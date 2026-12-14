@@ -123,6 +123,25 @@ describe('schema migrations', () => {
     );
   });
 
+  test('an event made from an example moves with it to another sense, and survives the old one', async () => {
+    await db.batch(
+      [
+        `INSERT INTO user_senses (id, user_id, vocabulary_id) VALUES ('s1', 'u1', 'voc1'), ('s2', 'u1', 'voc1')`,
+        `UPDATE user_lookups SET sense_id = 's1' WHERE id = 'l1'`,
+        `INSERT INTO user_sense_events (id, user_id, sense_id, kind, lookup_id) VALUES ('e1', 'u1', 's1', 'forgot', 'l1')`,
+        `INSERT INTO user_sense_events (id, user_id, sense_id, kind) VALUES ('e2', 'u1', 's1', 'remembered')`,
+      ],
+      'write',
+    );
+    await db.execute(`UPDATE user_lookups SET sense_id = 's2' WHERE id = 'l1'`);
+    await db.execute(`DELETE FROM user_senses WHERE id = 's1'`);
+    const rows = (await db.execute(`SELECT id, sense_id FROM user_sense_events ORDER BY id`)).rows;
+    assert.deepEqual(
+      rows.map((r) => [r.id, r.sense_id]),
+      [['e1', 's2']],
+    );
+  });
+
   test('migration 2 keeps only vocabulary that lookups use', async () => {
     const old = createClient({ url: ':memory:' });
     await old.execute('PRAGMA foreign_keys = ON');

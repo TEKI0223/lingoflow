@@ -250,4 +250,19 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_user_progress_watched ON user_progress(user_id, watched_at)`,
     ],
   },
+  {
+    version: 9,
+    name: 'familiarity events follow their example to another sense',
+    // An event made with "add as example" belongs to that lookup. When the lookup moves to another
+    // sense (changed by hand, or by a re-query), the event moves too, before the old sense may be
+    // deleted as empty (which would delete the event with it).
+    statements: [
+      `CREATE TRIGGER user_lookups_sense_moved
+       AFTER UPDATE OF sense_id ON user_lookups
+       WHEN NEW.sense_id IS NOT NULL AND NEW.sense_id IS NOT OLD.sense_id
+       BEGIN
+         UPDATE user_sense_events SET sense_id = NEW.sense_id WHERE lookup_id = NEW.id;
+       END`,
+    ],
+  },
 ];
