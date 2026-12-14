@@ -365,7 +365,10 @@ export function WatchRoom({
                 className="absolute inset-0 z-10 cursor-pointer"
                 role="presentation"
                 onPointerDown={focusKeyboardSurface}
-                onClick={player.togglePlay}
+                // While a lookup runs, a click on the video is a stray one: keep the card.
+                onClick={() => {
+                  if (lookup.status !== 'loading') player.togglePlay();
+                }}
               />
 
               {!isList && (

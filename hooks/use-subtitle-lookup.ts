@@ -178,13 +178,13 @@ export function useSubtitleLookup({
     reset();
   }, [reset]);
 
-  // Playback resumed some other way (space, click on video): drop the card.
+  // Playback resumed some other way (space, click on video): drop the card, except while a
+  // lookup runs (only Esc or × close it then, so a stray click does not hide the result).
   const isOpen = selection.length > 0 || activeLookupId !== null;
   useEffect(() => {
-    if (player.playerState === 'playing' && isOpen && !draggingRef.current) {
-      pausedByLookupRef.current = false;
-      reset();
-    }
+    if (player.playerState !== 'playing' || !isOpen || draggingRef.current) return;
+    pausedByLookupRef.current = false;
+    if (status !== 'loading') reset();
     // Only react to playback changes, not to the card opening.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [player.playerState]);
