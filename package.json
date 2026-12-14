@@ -15,6 +15,7 @@
     "test": "tsx --test 'lib/**/*.test.ts'",
     "check": "tsc --noEmit && eslint && prettier --check . && npm test",
     "db:backup": "tsx scripts/backup-db.ts",
+    "db:backfill-senses": "tsx --import ./scripts/no-server-only.mjs scripts/backfill-senses.ts",
     "app:install": "node scripts/app/install.mjs",
     "app:uninstall": "node scripts/app/install.mjs --uninstall",
     "app:update": "launchctl kickstart gui/$(id -u)/com.lingoflow.update",

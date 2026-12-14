@@ -91,6 +91,8 @@ export function useLookupRequery({ lookup, videoId, locale }: UseLookupRequeryOp
       components: next.components,
       model: next.model,
       subtitleFix: next.subtitleFix,
+      senseId: next.sense?.id ?? 'new',
+      senseDefinition: next.sense?.definition ?? '',
     });
     replaceInState(updated);
     setPreview(null);

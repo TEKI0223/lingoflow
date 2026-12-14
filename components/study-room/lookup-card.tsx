@@ -22,6 +22,7 @@ import { LookupSelectionPanel } from './lookup-selection-panel';
 import type { LookupEditPayload, WordLookup } from '@/types/lookup';
 import { LookupEditForm } from './lookup-edit-form';
 import { LookupBody } from './lookup-summary';
+import { SenseSwitcher } from './sense-switcher';
 import type { LookupStatus } from '@/hooks/use-subtitle-lookup';
 import { useClaudeQuota } from '@/lib/ai/quota-store';
 import { reportedWith } from '@/lib/ai/claude-quota';
@@ -311,7 +312,17 @@ export function LookupCard({
           )}
           {subtitleFix && <SubtitleFixNote fix={subtitleFix} />}
           {wordEdit && <SubtitleChangeNote wordEdit={wordEdit} />}
-          <LookupBody lookup={lookup} />
+          <LookupBody
+            lookup={lookup}
+            senseAction={
+              lookup.sense && (
+                <SenseSwitcher
+                  lookup={lookup}
+                  onChoose={(senseId) => onSave(lookup.id, { senseId })}
+                />
+              )
+            }
+          />
           <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-2">
             <button
               type="button"

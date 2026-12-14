@@ -191,4 +191,44 @@ export const MIGRATIONS: Migration[] = [
     // Common expressions built on the looked-up word: [{"phrase", "meaning"}, ...] (JSON).
     statements: [`ALTER TABLE user_lookups ADD COLUMN collocations TEXT NOT NULL DEFAULT '[]'`],
   },
+  {
+    version: 6,
+    name: 'senses of an entry, and familiarity events',
+    // 12-14 (wip/topics/2026-12-14-senses.md): entry (user_vocabulary) → sense → example (each
+    // lookup). A sense has a one-sentence English definition written by the AI, and the
+    // collocations; a lookup keeps what it meant in its own sentence. Familiarity is computed
+    // from events on a sense, never stored as a number.
+    statements: [
+      `CREATE TABLE user_senses (
+        id              TEXT PRIMARY KEY,
+        user_id         TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        vocabulary_id   TEXT NOT NULL REFERENCES user_vocabulary(id) ON DELETE CASCADE,
+        part_of_speech  TEXT,
+        -- Learner's-dictionary style, in English; '' until written (a sense made by hand).
+        definition      TEXT NOT NULL DEFAULT '',
+        -- [{"phrase", "meaning"}, ...] (JSON), given when the sense is created.
+        collocations    TEXT NOT NULL DEFAULT '[]',
+        source          TEXT NOT NULL DEFAULT 'ai' CHECK (source IN ('ai', 'user')),
+        -- An outside dictionary's sense id, if one is ever used.
+        source_ref      TEXT,
+        -- 1 once the definition was edited by hand; the AI must not overwrite it
+        user_edited     INTEGER NOT NULL DEFAULT 0,
+        created_at      TEXT NOT NULL DEFAULT ${NOW},
+        updated_at      TEXT NOT NULL DEFAULT ${NOW}
+      )`,
+      `CREATE INDEX idx_user_senses_vocabulary ON user_senses(vocabulary_id)`,
+      `ALTER TABLE user_lookups ADD COLUMN sense_id TEXT REFERENCES user_senses(id) ON DELETE SET NULL`,
+      `CREATE INDEX idx_user_lookups_sense ON user_lookups(sense_id)`,
+      `CREATE TABLE user_sense_events (
+        id          TEXT PRIMARY KEY,
+        user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        sense_id    TEXT NOT NULL REFERENCES user_senses(id) ON DELETE CASCADE,
+        kind        TEXT NOT NULL CHECK (kind IN ('forgot', 'remembered')),
+        video_id    TEXT REFERENCES videos(id) ON DELETE SET NULL,
+        lookup_id   TEXT REFERENCES user_lookups(id) ON DELETE SET NULL,
+        created_at  TEXT NOT NULL DEFAULT ${NOW}
+      )`,
+      `CREATE INDEX idx_user_sense_events_sense ON user_sense_events(user_id, sense_id, created_at)`,
+    ],
+  },
 ];

@@ -38,6 +38,7 @@ export function LookupEditForm({ lookup, onSave, onClose }: LookupEditFormProps)
     usageNote: lookup.usageNote ?? '',
     collocations: formatCollocationLines(lookup.collocations),
     question: lookup.question ?? '',
+    senseDefinition: lookup.sense?.definition ?? '',
   });
 
   const saveEdit = async () => {
@@ -46,7 +47,16 @@ export function LookupEditForm({ lookup, onSave, onClose }: LookupEditFormProps)
     setBusy(true);
     setError(null);
     try {
-      await onSave({ ...draft, collocations: parseCollocationLines(draft.collocations) });
+      const { senseDefinition, ...fields } = draft;
+      const payload: LookupEditPayload = {
+        ...fields,
+        collocations: parseCollocationLines(draft.collocations),
+      };
+      // The definition is the sense's (shared by its other examples): send it only when changed.
+      if (lookup.sense && senseDefinition.trim() !== lookup.sense.definition) {
+        payload.senseDefinition = senseDefinition;
+      }
+      await onSave(payload);
       onClose();
     } catch (err) {
       setError(`${t('saveFailed')}: ${err instanceof Error ? err.message : String(err)}`);
@@ -105,6 +115,21 @@ export function LookupEditForm({ lookup, onSave, onClose }: LookupEditFormProps)
             className={fieldClass}
           />
         </label>
+        {lookup.sense && (
+          <label className="block space-y-1">
+            <span className="text-[11px] text-white/50">
+              {t('senseDefinition')}
+              <span className="ml-1.5 text-white/35">{t('senseDefinitionHint')}</span>
+            </span>
+            <textarea
+              lang="en"
+              value={draft.senseDefinition}
+              onChange={(e) => setDraft((d) => ({ ...d, senseDefinition: e.target.value }))}
+              rows={2}
+              className={cn(fieldClass, 'resize-y')}
+            />
+          </label>
+        )}
         <label className="block space-y-1">
           <span className="text-[11px] text-white/50">{t('explanation')}</span>
           <textarea

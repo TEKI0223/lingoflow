@@ -7,6 +7,7 @@ import {
   getVideoLookupContext,
   LookupAuthError,
   previewLookup,
+  senseCandidatesFor,
 } from '@/lib/db/lookups';
 import { attachTokenText, parsePositions } from '@/lib/utils/subtitle-tokens';
 import { MAX_SELECTION_SEGMENT_SPAN, MAX_SELECTION_WORDS } from '@/lib/utils/selection-context';
@@ -72,6 +73,7 @@ export async function POST(request: Request) {
       modelId: typeof body.modelId === 'string' ? body.modelId : undefined,
       question: typeof body.question === 'string' ? body.question : null,
       single: preview || body.single === true,
+      senseCandidates: await senseCandidatesFor(tokens),
     });
 
     // The subscription's usage after this call, shown on the lookup card.

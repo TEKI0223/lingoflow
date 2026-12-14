@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { deleteLookup, LookupAuthError, replaceLookupResult, updateLookup } from '@/lib/db/lookups';
+import { deleteLookup, LookupAuthError } from '@/lib/db/lookups';
+import { replaceLookupResult, updateLookup } from '@/lib/db/lookup-edits';
 import type { LookupEditPayload, LookupReplacement } from '@/types/lookup';
 
 type RouteContext = { params: Promise<{ id: string }> };

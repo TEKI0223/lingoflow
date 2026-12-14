@@ -208,7 +208,18 @@
     "questionHint": "Enter looks it up with your question · Esc leaves the box",
     "questionEmpty": "The question sent with the lookup (optional)",
     "queryAsk": "Ask & look up",
-    "split": "Not one expression, so split into {count}:"
+    "split": "Not one expression, so split into {count}:",
+    "senseNew": "New sense",
+    "senseAgain": "Looked up in this sense {n} times",
+    "senseNoDefinition": "No English definition yet: write one with Edit, or look it up again",
+    "senseSwitch": "Change sense",
+    "senseSwitchTitle": "Senses of this entry",
+    "senseAsNew": "As a new sense",
+    "senseExamples": "{count, plural, one {# example} other {# examples}}",
+    "senseCurrent": "Current",
+    "senseLoadFailed": "Could not load the senses",
+    "senseDefinition": "English definition",
+    "senseDefinitionHint": "Shared by every example of this sense; the explanation below is about this sentence only"
   },
   "dictionary": {
     "title": "Pocket dictionary",

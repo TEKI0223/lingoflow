@@ -208,7 +208,18 @@
     "questionHint": "Enter で質問付きで検索 · Esc で入力をやめる",
     "questionEmpty": "検索時に付けた質問（空欄可）",
     "queryAsk": "質問して検索",
-    "split": "ひとまとまりの表現ではないので {count} 件に分けました："
+    "split": "ひとまとまりの表現ではないので {count} 件に分けました：",
+    "senseNew": "新しい語義",
+    "senseAgain": "この意味で {n} 回目",
+    "senseNoDefinition": "英語の定義がまだありません。「編集」で書くか、もう一度調べてください",
+    "senseSwitch": "語義を変更",
+    "senseSwitchTitle": "この見出し語の語義",
+    "senseAsNew": "新しい語義にする",
+    "senseExamples": "例 {count} 件",
+    "senseCurrent": "現在",
+    "senseLoadFailed": "語義を読み込めませんでした",
+    "senseDefinition": "英語の定義",
+    "senseDefinitionHint": "この語義のすべての例で共有されます。下の説明はこの文だけのものです"
   },
   "dictionary": {
     "title": "ポケット辞書",

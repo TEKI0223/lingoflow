@@ -10,11 +10,20 @@ import {
 import { getWordTokens, normalizeToken, type SelectedToken } from '@/lib/utils/subtitle-tokens';
 import { cleanSubtitleFix, locateSubtitleFix, type SubtitleFix } from '@/lib/utils/subtitle-fix';
 import { cleanCollocations, type Collocation } from '@/lib/utils/collocations';
+import {
+  formatSenseCandidates,
+  resolveSenseRef,
+  type SenseCandidate,
+} from '@/lib/dictionary/senses';
 import { LOOKUP_KINDS, MAX_QUESTION_LENGTH, type LookupKind } from '@/types/lookup';
 import type { TranscriptSegment } from '@/types/transcript';
 
 /** Most collocations asked of the AI per item. */
 const MAX_AI_COLLOCATIONS = 3;
+
+/** How a sense's English definition is written (lookups, and the backfill of old lookups). */
+export const SENSE_DEFINITION_RULE =
+  "one sentence in simple English, in the style of a learner's dictionary (Oxford Advanced Learner's, Longman): use only very common words (about the Longman Defining Vocabulary or the Oxford 3000) and never a word harder than the one defined; do not repeat the expression itself or give its part of speech. Define the meaning at the level of a dictionary sense, general enough to fit other sentences where it means the same, not this one sentence";
 
 const LANGUAGE_NAMES: Record<string, string> = {
   zh: 'Simplified Chinese (简体中文)',
@@ -41,6 +50,8 @@ const ITEM_SCHEMA = {
       },
     },
     components: { type: 'array', items: { type: 'string' } },
+    sense_ref: { type: 'string' },
+    sense_definition: { type: 'string' },
   },
   required: [
     'expression_words',
@@ -51,6 +62,8 @@ const ITEM_SCHEMA = {
     'usage_note',
     'collocations',
     'components',
+    'sense_ref',
+    'sense_definition',
   ],
   additionalProperties: false,
 } as const;
@@ -75,6 +88,8 @@ interface LookupModelItem {
   collocations: unknown;
   components: string[];
   expression_words: string[];
+  sense_ref?: string;
+  sense_definition?: string;
 }
 
 interface LookupModelOutput {
@@ -94,6 +109,8 @@ export interface LookupInput {
   question?: string | null;
   /** Explain the selection as one expression, never split (re-query, adjusted selection). */
   single?: boolean;
+  /** The learner's senses of these words, for the AI to file each item under (or not). */
+  senseCandidates?: SenseCandidate[];
 }
 
 export interface LookupResult {
@@ -117,6 +134,10 @@ export interface LookupResult {
   question: string | null;
   model: string;
   locale: string;
+  /** The learner's sense the AI filed this under, or null for a new sense. */
+  sense: SenseCandidate | null;
+  /** A new sense's English definition; the chosen sense's when `sense` is set. */
+  senseDefinition: string;
 }
 
 function buildPrompt(params: {
@@ -128,6 +149,7 @@ function buildPrompt(params: {
   videoTitle?: string | null;
   channelName?: string | null;
   question: string | null;
+  senseLines: string[];
 }): string {
   const lines: string[] = [];
   if (params.videoTitle) lines.push(`Video title: ${params.videoTitle}`);
@@ -142,6 +164,9 @@ function buildPrompt(params: {
     lines.push(`Dictionary lemma candidates: ${params.lemmaHints.join('; ')}`);
   }
   if (params.question) lines.push('', `The learner's question: ${params.question}`);
+  if (params.senseLines.length) {
+    lines.push('', "Senses already in the learner's dictionary:", ...params.senseLines);
+  }
   return lines.join('\n');
 }
 
@@ -161,6 +186,7 @@ Explain the selected words in THIS specific context. Return a JSON object with:
   - usage_note: optional, 1 short sentence in ${targetLanguage} on register, tone or how it differs from a close synonym. Do not list collocations here. Use an empty string if there is nothing worth adding.
   - collocations: common expressions built on this word or expression that a learner would really meet, e.g. for "formidable": "a formidable opponent". At most ${MAX_AI_COLLOCATIONS}, most common first; each with phrase (English, in its usual form, with "sb"/"sth" for open slots) and meaning (a short ${targetLanguage} gloss, a few words). Only very frequent, useful ones: an empty array is the normal answer for most words and for idioms or phrasal verbs, and never pad the list. Do not repeat the expression this item explains.
   - components: the lemmas of the meaningful words in the expression, lowercase (e.g. "ran out of" → ["run", "out", "of"]; "running" → ["run"]).
+  - sense_ref and sense_definition: which sense of the expression this is. When senses already in the learner's dictionary are listed and one of them is this expression (same canonical_form) with the same meaning as here, put its reference (e.g. "S2") in sense_ref and leave sense_definition empty: prefer an existing sense unless the meaning here is clearly different. Otherwise leave sense_ref empty and write sense_definition: ${SENSE_DEFINITION_RULE}. When you choose an existing sense, collocations must be an empty array (the sense already has its own).
 - subtitle_error and subtitle_correction: only when you are confident the subtitle line(s) with the bold words contain a transcription mistake, i.e. words that were clearly misheard or misspelled by the captioning (e.g. "liazes" for "liaises", "quin tilions" for "quintillions", "their" for "there"). Put the wrong words in subtitle_error, copied exactly as they appear in that line, consecutive and as few as possible, and what was actually said in subtitle_correction. Do not report punctuation, capitalization, filler words, the speaker's own grammar, or style. When the mistake is in a selected expression, still explain what was actually said. Otherwise use empty strings for both.`;
 }
 
@@ -200,6 +226,7 @@ export async function lookupSelection(input: LookupInput): Promise<LookupResult[
       videoTitle: input.videoTitle,
       channelName: input.channelName,
       question,
+      senseLines: formatSenseCandidates(input.senseCandidates ?? []),
     }),
     {
       modelId: input.modelId,
@@ -241,6 +268,8 @@ export async function lookupSelection(input: LookupInput): Promise<LookupResult[
     if (components.length === 0) {
       for (const word of getWordTokens(canonicalForm)) components.push(normalizeLemma(word));
     }
+    // The sense the AI chose, if it is one offered for this very expression; else a new sense.
+    const sense = resolveSenseRef(item.sense_ref, canonicalForm, input.senseCandidates ?? []);
     return {
       tokens: itemTokens,
       selectedText: final.selectedText,
@@ -254,13 +283,16 @@ export async function lookupSelection(input: LookupInput): Promise<LookupResult[
       partOfSpeech: item.part_of_speech?.trim() || null,
       explanation: item.explanation.trim(),
       usageNote: item.usage_note?.trim() || null,
-      collocations: cleanCollocations(item.collocations, MAX_AI_COLLOCATIONS),
+      // A chosen sense keeps the collocations it has; only a new sense gets the AI's.
+      collocations: sense ? [] : cleanCollocations(item.collocations, MAX_AI_COLLOCATIONS),
       components,
       // Keep a subtitle fix only on results whose line(s) really contain its wrong words.
       subtitleFix: fix && locateSubtitleFix(segments, itemTokens, fix.wrong) ? fix : null,
       question,
       model,
       locale,
+      sense,
+      senseDefinition: sense ? sense.definition : (item.sense_definition ?? '').trim(),
     };
   });
 }

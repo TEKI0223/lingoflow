@@ -208,7 +208,18 @@
     "questionHint": "Enter 带着问题查询 · Esc 退出输入",
     "questionEmpty": "查询时附带的问题（可留空）",
     "queryAsk": "带着问题查",
-    "split": "选的词不是一个整体，分成了 {count} 条："
+    "split": "选的词不是一个整体，分成了 {count} 条：",
+    "senseNew": "新义项",
+    "senseAgain": "第 {n} 次查到这个意思",
+    "senseNoDefinition": "还没有英文释义：点「编辑」写一句，或重新查询",
+    "senseSwitch": "换义项",
+    "senseSwitchTitle": "这个词的义项",
+    "senseAsNew": "作为新义项",
+    "senseExamples": "{count} 个例子",
+    "senseCurrent": "当前",
+    "senseLoadFailed": "义项加载失败",
+    "senseDefinition": "英文释义",
+    "senseDefinitionHint": "这个意思的所有例子共用；中文释义只属于这一句"
   },
   "dictionary": {
     "title": "随手词典",

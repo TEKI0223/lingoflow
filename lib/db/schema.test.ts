@@ -87,6 +87,42 @@ describe('schema migrations', () => {
     );
   });
 
+  test('senses: deleting an entry removes its senses and their events; lookups are unlinked', async () => {
+    await db.batch(
+      [
+        `INSERT INTO user_senses (id, user_id, vocabulary_id, definition) VALUES ('s1', 'u1', 'voc1', 'd')`,
+        `UPDATE user_lookups SET sense_id = 's1' WHERE id = 'l1'`,
+        `INSERT INTO user_sense_events (id, user_id, sense_id, kind, video_id, lookup_id)
+         VALUES ('e1', 'u1', 's1', 'forgot', 'v1', 'l1')`,
+      ],
+      'write',
+    );
+    await db.execute(`DELETE FROM user_vocabulary WHERE id = 'voc1'`);
+    assert.equal(await count('user_senses'), 0);
+    assert.equal(await count('user_sense_events'), 0);
+    const row = (await db.execute(`SELECT sense_id FROM user_lookups WHERE id = 'l1'`)).rows[0];
+    assert.equal(row.sense_id, null);
+  });
+
+  test('sense events outlive the lookup they came from, and only known kinds are allowed', async () => {
+    await db.batch(
+      [
+        `INSERT INTO user_senses (id, user_id, vocabulary_id) VALUES ('s1', 'u1', 'voc1')`,
+        `INSERT INTO user_sense_events (id, user_id, sense_id, kind, lookup_id) VALUES ('e1', 'u1', 's1', 'remembered', 'l1')`,
+      ],
+      'write',
+    );
+    await db.execute(`DELETE FROM user_lookups WHERE id = 'l1'`);
+    const row = (await db.execute(`SELECT lookup_id FROM user_sense_events`)).rows[0];
+    assert.equal(row.lookup_id, null);
+    await assert.rejects(
+      db.execute(
+        `INSERT INTO user_sense_events (id, user_id, sense_id, kind) VALUES ('e2', 'u1', 's1', 'liked')`,
+      ),
+      /CHECK/,
+    );
+  });
+
   test('migration 2 keeps only vocabulary that lookups use', async () => {
     const old = createClient({ url: ':memory:' });
     await old.execute('PRAGMA foreign_keys = ON');

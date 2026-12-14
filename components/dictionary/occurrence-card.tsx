@@ -152,6 +152,11 @@ export function OccurrenceCard({ lookup, onJump }: OccurrenceCardProps) {
               <span className="min-w-0 whitespace-pre-wrap">{lookup.question}</span>
             </p>
           )}
+          {lookup.sense?.definition && (
+            <p lang="en" className="text-sm leading-relaxed text-emerald-700 dark:text-emerald-300">
+              {lookup.sense.definition}
+            </p>
+          )}
           <p className="whitespace-pre-wrap text-sm leading-relaxed">{lookup.explanation}</p>
           {lookup.usageNote && (
             <p className="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">

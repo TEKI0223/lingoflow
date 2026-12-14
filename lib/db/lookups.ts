@@ -4,23 +4,17 @@ import { getCurrentUserId } from '@/lib/auth/current-user';
 import { newId, nowIso, parseJson, queryAll, queryOne, run, toJson } from '@/lib/db/client';
 import { getWordForms } from '@/lib/lexicon/lemma';
 import type { LookupResult } from '@/lib/ai/lookup';
+import type { SelectedToken } from '@/lib/utils/subtitle-tokens';
+import type { DictionaryLookup, EntrySense, LookupKind, WordLookup } from '@/types/lookup';
+import type { SubtitleFix } from '@/lib/utils/subtitle-fix';
+import type { Collocation } from '@/lib/utils/collocations';
+import type { SenseCandidate } from '@/lib/dictionary/senses';
 import {
-  describeSelection,
-  MAX_SELECTION_SEGMENT_SPAN,
-  MAX_SELECTION_WORDS,
-} from '@/lib/utils/selection-context';
-import { attachTokenText, parsePositions, type SelectedToken } from '@/lib/utils/subtitle-tokens';
-import {
-  LOOKUP_KINDS,
-  type DictionaryLookup,
-  type LookupEditPayload,
-  type LookupKind,
-  type LookupReplacement,
-  MAX_QUESTION_LENGTH,
-  type WordLookup,
-} from '@/types/lookup';
-import { cleanSubtitleFix, type SubtitleFix } from '@/lib/utils/subtitle-fix';
-import { cleanCollocations, type Collocation } from '@/lib/utils/collocations';
+  deleteSenseIfOrphaned,
+  listEntrySenses,
+  listSenseCandidates,
+  senseForResult,
+} from '@/lib/db/senses';
 import type { TranscriptSegment } from '@/types/transcript';
 
 const LOOKUP_COLUMNS = [
@@ -43,10 +37,25 @@ const LOOKUP_COLUMNS = [
   'vocabulary_id',
   'subtitle_fix',
   'question',
+  'sense_id',
 ];
-const SELECT_LOOKUP = LOOKUP_COLUMNS.map((c) => `l.${c}`).join(', ');
+// A lookup with its sense (if any): how many lookups are examples of the sense, which of them
+// this one is (oldest first), and how many senses the entry has.
+const SELECT_LOOKUP = [
+  ...LOOKUP_COLUMNS.map((c) => `l.${c}`),
+  's.definition AS sense_definition',
+  's.part_of_speech AS sense_pos',
+  's.collocations AS sense_collocations',
+  's.user_edited AS sense_user_edited',
+  '(SELECT COUNT(*) FROM user_lookups x WHERE x.sense_id = l.sense_id) AS sense_examples',
+  `(SELECT COUNT(*) FROM user_lookups x
+    WHERE x.sense_id = l.sense_id AND (x.created_at < l.created_at
+      OR (x.created_at = l.created_at AND x.id <= l.id))) AS sense_ordinal`,
+  '(SELECT COUNT(*) FROM user_senses y WHERE y.vocabulary_id = s.vocabulary_id) AS entry_senses',
+].join(', ');
+const FROM_LOOKUP = 'user_lookups l LEFT JOIN user_senses s ON s.id = l.sense_id';
 
-interface LookupRow {
+export interface LookupRow {
   id: string;
   selected_text: string;
   tokens: string;
@@ -66,6 +75,14 @@ interface LookupRow {
   vocabulary_id: string | null;
   subtitle_fix: string | null;
   question: string | null;
+  sense_id: string | null;
+  sense_definition: string | null;
+  sense_pos: string | null;
+  sense_collocations: string | null;
+  sense_user_edited: number | null;
+  sense_examples: number;
+  sense_ordinal: number;
+  entry_senses: number;
 }
 
 export interface VideoLookupContext {
@@ -76,7 +93,8 @@ export interface VideoLookupContext {
   segments: TranscriptSegment[];
 }
 
-function toWordLookup(row: LookupRow): WordLookup {
+export function toWordLookup(row: LookupRow): WordLookup {
+  const hasSense = Boolean(row.sense_id) && row.sense_definition !== null;
   return {
     id: row.id,
     selectedText: row.selected_text,
@@ -89,7 +107,11 @@ function toWordLookup(row: LookupRow): WordLookup {
     partOfSpeech: row.part_of_speech,
     explanation: row.explanation,
     usageNote: row.usage_note,
-    collocations: parseJson<Collocation[]>(row.collocations, []),
+    // Collocations belong to the sense once there is one.
+    collocations: parseJson<Collocation[]>(
+      hasSense ? row.sense_collocations : row.collocations,
+      [],
+    ),
     components: parseJson<string[]>(row.components, []),
     forms: row.kind === 'word' ? getWordForms(row.canonical_form) : [],
     model: row.model,
@@ -97,6 +119,17 @@ function toWordLookup(row: LookupRow): WordLookup {
     createdAt: row.created_at,
     subtitleFix: parseJson<SubtitleFix | null>(row.subtitle_fix, null),
     question: row.question,
+    sense: hasSense
+      ? {
+          id: row.sense_id as string,
+          definition: row.sense_definition as string,
+          partOfSpeech: row.sense_pos,
+          userEdited: Boolean(row.sense_user_edited),
+          examples: Number(row.sense_examples),
+          ordinal: Number(row.sense_ordinal),
+          entrySenses: Number(row.entry_senses),
+        }
+      : null,
   };
 }
 
@@ -107,21 +140,21 @@ export class LookupAuthError extends Error {
   }
 }
 
-async function requireUserId(): Promise<string> {
+export async function requireUserId(): Promise<string> {
   const userId = await getCurrentUserId();
   if (!userId) throw new LookupAuthError();
   return userId;
 }
 
-async function getLookupRow(id: string, userId: string): Promise<LookupRow | null> {
+export async function getLookupRow(id: string, userId: string): Promise<LookupRow | null> {
   return queryOne<LookupRow>(
-    `SELECT ${SELECT_LOOKUP} FROM user_lookups l WHERE l.id = ? AND l.user_id = ?`,
+    `SELECT ${SELECT_LOOKUP} FROM ${FROM_LOOKUP} WHERE l.id = ? AND l.user_id = ?`,
     [id, userId],
   );
 }
 
 /** The video's English transcript (segments), if it has one. */
-async function getEnglishTranscript(videoId: string) {
+export async function getEnglishTranscript(videoId: string) {
   const row = await queryOne<{ id: string; segments: string }>(
     `SELECT id, segments FROM transcripts
      WHERE video_id = ? AND language = 'en' AND status = 'completed'`,
@@ -154,7 +187,7 @@ export async function getVideoLookupContext(
  * Returns the user's lexeme row for a canonical form, creating it if needed.
  * Never overwrites an existing explanation.
  */
-async function ensureVocabulary(
+export async function ensureVocabulary(
   userId: string,
   entry: { canonicalForm: string; kind: LookupKind; components: string[]; explanation: string },
 ): Promise<string | null> {
@@ -191,7 +224,7 @@ export async function listLookupsForVideo(videoExtId: string): Promise<WordLooku
   try {
     const rows = await queryAll<LookupRow>(
       `SELECT ${SELECT_LOOKUP}
-       FROM user_lookups l JOIN videos v ON v.id = l.video_id
+       FROM ${FROM_LOOKUP} JOIN videos v ON v.id = l.video_id
        WHERE l.user_id = ? AND v.video_ext_id = ?
        ORDER BY l.start_time`,
       [userId, videoExtId],
@@ -208,7 +241,7 @@ export async function listAllLookups(): Promise<DictionaryLookup[]> {
   const userId = await requireUserId();
   const rows = await queryAll<LookupRow & { video_ext_id: string; video_title: string | null }>(
     `SELECT ${SELECT_LOOKUP}, v.video_ext_id, v.title AS video_title
-     FROM user_lookups l JOIN videos v ON v.id = l.video_id
+     FROM ${FROM_LOOKUP} JOIN videos v ON v.id = l.video_id
      WHERE l.user_id = ?
      ORDER BY l.created_at DESC`,
     [userId],
@@ -234,14 +267,18 @@ export async function createLookup(params: {
     components: result.components,
     explanation: result.explanation,
   });
+  const senseId = vocabularyId
+    ? await senseForResult(userId, vocabularyId, { ...result, senseId: result.sense?.id ?? null })
+    : null;
 
   const id = newId();
   await run(
     `INSERT INTO user_lookups (
        id, user_id, video_id, transcript_id, vocabulary_id, selected_text, tokens, start_time,
        end_time, sentence, context_before, context_after, canonical_form, kind, part_of_speech,
-       explanation, usage_note, collocations, components, model, locale, subtitle_fix, question)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       explanation, usage_note, collocations, components, model, locale, subtitle_fix, question,
+       sense_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       userId,
@@ -266,6 +303,7 @@ export async function createLookup(params: {
       result.locale,
       result.subtitleFix ? toJson(result.subtitleFix) : null,
       result.question,
+      senseId,
     ],
   );
   const row = await getLookupRow(id, userId);
@@ -273,166 +311,17 @@ export async function createLookup(params: {
   return toWordLookup(row);
 }
 
-/** Columns for a lookup moved onto other words of its video's transcript. */
-async function relocateLookup(id: string, rawPositions: unknown): Promise<Record<string, unknown>> {
-  const positions = parsePositions(rawPositions, MAX_SELECTION_WORDS);
-  if (!positions) throw new Error(`Select 1–${MAX_SELECTION_WORDS} words`);
-
-  const lookup = await queryOne<{ video_id: string }>(
-    'SELECT video_id FROM user_lookups WHERE id = ?',
-    [id],
-  );
-  const transcript = lookup ? await getEnglishTranscript(lookup.video_id) : null;
-  const segments = transcript?.segments ?? [];
-
-  const tokens = attachTokenText(segments, positions);
-  if (!tokens) throw new Error('Selection does not match the saved transcript');
-  if (tokens[tokens.length - 1].s - tokens[0].s >= MAX_SELECTION_SEGMENT_SPAN) {
-    throw new Error('Selection spans too many subtitle lines');
-  }
-  const d = describeSelection(segments, tokens);
-  return {
-    tokens: toJson(tokens),
-    transcript_id: transcript?.id ?? null,
-    selected_text: d.selectedText,
-    sentence: d.sentence,
-    context_before: d.contextBefore,
-    context_after: d.contextAfter,
-    start_time: d.startTime,
-    end_time: d.endTime,
-  };
+/** The learner's senses to offer the AI for selected words. */
+export async function senseCandidatesFor(tokens: SelectedToken[]): Promise<SenseCandidate[]> {
+  return listSenseCandidates(await requireUserId(), tokens);
 }
 
-function cleanText(value: unknown, max: number): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  return value.trim().slice(0, max);
-}
-
-export async function updateLookup(id: string, payload: LookupEditPayload): Promise<WordLookup> {
+/** The senses of a lookup's entry, to move the lookup to another one. */
+export async function listLookupEntrySenses(id: string): Promise<EntrySense[]> {
   const userId = await requireUserId();
   const row = await getLookupRow(id, userId);
   if (!row) throw new Error('Lookup not found');
-
-  // Setting or clearing the subtitle fix alone is not an edit of the lookup.
-  const patch: Record<string, unknown> = { updated_at: nowIso() };
-  if (Object.keys(payload).some((key) => key !== 'subtitleFix')) patch.user_edited = 1;
-  if (payload.subtitleFix !== undefined)
-    patch.subtitle_fix = subtitleFixColumn(payload.subtitleFix);
-
-  const explanation = cleanText(payload.explanation, 4000);
-  if (explanation !== undefined) {
-    if (!explanation) throw new Error('Explanation cannot be empty');
-    patch.explanation = explanation;
-  }
-  if (payload.usageNote !== undefined) {
-    patch.usage_note = cleanText(payload.usageNote, 2000) || null;
-  }
-  if (payload.collocations !== undefined) {
-    patch.collocations = toJson(cleanCollocations(payload.collocations));
-  }
-  if (payload.partOfSpeech !== undefined) {
-    patch.part_of_speech = cleanText(payload.partOfSpeech, 80) || null;
-  }
-  if (payload.question !== undefined) {
-    patch.question = cleanText(payload.question, MAX_QUESTION_LENGTH) || null;
-  }
-  if (payload.positions !== undefined) {
-    Object.assign(patch, await relocateLookup(id, payload.positions));
-  }
-
-  const canonicalForm = cleanText(payload.canonicalForm, 200);
-  const kind =
-    payload.kind && (LOOKUP_KINDS as readonly string[]).includes(payload.kind)
-      ? payload.kind
-      : row.kind;
-  if (canonicalForm === '') throw new Error('Canonical form cannot be empty');
-
-  const nextCanonical = canonicalForm ?? row.canonical_form;
-  if (nextCanonical !== row.canonical_form || kind !== row.kind) {
-    patch.canonical_form = nextCanonical;
-    patch.kind = kind;
-    patch.vocabulary_id = await ensureVocabulary(userId, {
-      canonicalForm: nextCanonical,
-      kind,
-      components: parseJson<string[]>(row.components, []),
-      explanation: (patch.explanation as string | undefined) ?? row.explanation,
-    });
-  }
-
-  const columns = Object.keys(patch);
-  await run(
-    `UPDATE user_lookups SET ${columns.map((c) => `${c} = ?`).join(', ')}
-     WHERE id = ? AND user_id = ?`,
-    [...columns.map((c) => patch[c] as string | number | null), id, userId],
-  );
-
-  if (row.vocabulary_id && patch.vocabulary_id && patch.vocabulary_id !== row.vocabulary_id) {
-    await deleteVocabularyIfOrphaned(userId, row.vocabulary_id);
-  }
-  const updated = await getLookupRow(id, userId);
-  if (!updated) throw new Error('Lookup not found');
-  return toWordLookup(updated);
-}
-
-/** The subtitle_fix column for a fix sent by the client (cleaned), or null. */
-function subtitleFixColumn(fix: unknown): string | null {
-  if (!fix || typeof fix !== 'object') return null;
-  const { wrong, correct } = fix as Record<string, unknown>;
-  const clean = cleanSubtitleFix(wrong, correct);
-  return clean ? toJson(clean) : null;
-}
-
-/**
- * Puts a re-query's result in place of a saved lookup's content (the user chose it after
- * comparing). Keeps the id and creation time; it is the AI's text again, so not user-edited.
- */
-export async function replaceLookupResult(
-  id: string,
-  replacement: LookupReplacement,
-): Promise<WordLookup> {
-  const userId = await requireUserId();
-  const row = await getLookupRow(id, userId);
-  if (!row) throw new Error('Lookup not found');
-
-  const explanation = cleanText(replacement.explanation, 4000);
-  const canonicalForm = cleanText(replacement.canonicalForm, 200);
-  if (!explanation) throw new Error('Explanation cannot be empty');
-  if (!canonicalForm) throw new Error('Canonical form cannot be empty');
-  const kind = (LOOKUP_KINDS as readonly string[]).includes(replacement.kind)
-    ? replacement.kind
-    : row.kind;
-  const components = Array.isArray(replacement.components)
-    ? replacement.components.filter((c): c is string => typeof c === 'string').slice(0, 20)
-    : [];
-
-  const patch: Record<string, unknown> = {
-    ...(await relocateLookup(id, replacement.positions)),
-    canonical_form: canonicalForm,
-    kind,
-    part_of_speech: cleanText(replacement.partOfSpeech, 80) || null,
-    explanation,
-    usage_note: cleanText(replacement.usageNote, 2000) || null,
-    collocations: toJson(cleanCollocations(replacement.collocations)),
-    components: toJson(components),
-    model: cleanText(replacement.model, 120) || null,
-    subtitle_fix: subtitleFixColumn(replacement.subtitleFix),
-    user_edited: 0,
-    updated_at: nowIso(),
-    vocabulary_id: await ensureVocabulary(userId, { canonicalForm, kind, components, explanation }),
-  };
-
-  const columns = Object.keys(patch);
-  await run(
-    `UPDATE user_lookups SET ${columns.map((c) => `${c} = ?`).join(', ')}
-     WHERE id = ? AND user_id = ?`,
-    [...columns.map((c) => patch[c] as string | number | null), id, userId],
-  );
-  if (row.vocabulary_id && patch.vocabulary_id !== row.vocabulary_id) {
-    await deleteVocabularyIfOrphaned(userId, row.vocabulary_id);
-  }
-  const updated = await getLookupRow(id, userId);
-  if (!updated) throw new Error('Lookup not found');
-  return toWordLookup(updated);
+  return row.vocabulary_id ? listEntrySenses(userId, row.vocabulary_id) : [];
 }
 
 /** A lookup result shown for comparison before anything is saved. */
@@ -457,11 +346,20 @@ export function previewLookup(result: LookupResult): WordLookup {
     createdAt: nowIso(),
     subtitleFix: result.subtitleFix,
     question: result.question,
+    sense: {
+      id: result.sense?.id ?? 'new',
+      definition: result.senseDefinition,
+      partOfSpeech: result.sense?.partOfSpeech ?? result.partOfSpeech,
+      userEdited: false,
+      examples: result.sense?.examples ?? 1,
+      ordinal: result.sense?.examples ?? 1,
+      entrySenses: 0,
+    },
   };
 }
 
 /** Removes a lexeme row no lookup refers to any more. */
-async function deleteVocabularyIfOrphaned(userId: string, vocabularyId: string) {
+export async function deleteVocabularyIfOrphaned(userId: string, vocabularyId: string) {
   await run(
     `DELETE FROM user_vocabulary
      WHERE id = ? AND user_id = ?
@@ -475,5 +373,6 @@ export async function deleteLookup(id: string): Promise<void> {
   const row = await getLookupRow(id, userId);
   if (!row) throw new Error('Lookup not found');
   await run('DELETE FROM user_lookups WHERE id = ? AND user_id = ?', [id, userId]);
+  if (row.sense_id) await deleteSenseIfOrphaned(userId, row.sense_id);
   if (row.vocabulary_id) await deleteVocabularyIfOrphaned(userId, row.vocabulary_id);
 }

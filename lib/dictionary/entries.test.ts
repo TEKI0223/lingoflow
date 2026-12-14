@@ -28,6 +28,7 @@ function lookup(over: Partial<DictionaryLookup>): DictionaryLookup {
     userEdited: false,
     createdAt: '2026-12-10T00:00:00.000Z',
     subtitleFix: null,
+    sense: null,
     question: null,
     videoExtId: 'v1',
     videoTitle: null,

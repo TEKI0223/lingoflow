@@ -227,6 +227,11 @@ const FUNCTION_WORDS = new Set(
   ).split(' '),
 );
 
+/** True for words too common to point to an expression on their own ("to", "the", "is"). */
+export function isFunctionWord(word: string): boolean {
+  return FUNCTION_WORDS.has(word);
+}
+
 /**
  * For one selected word with no entry of its own: the multi-word expressions looked up before
  * that contain it (in their headword, the text selected then, or their component lemmas), newest
