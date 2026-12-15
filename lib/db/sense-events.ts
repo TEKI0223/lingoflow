@@ -28,6 +28,8 @@ export async function recordSenseEvent(params: {
   kind: SenseEventKind;
   videoExtId: string | null;
   positions: TokenPosition[] | null;
+  /** Where it was recorded: the looked-up-before hint (default) or the quiz. */
+  source?: 'hint' | 'quiz';
 }): Promise<string> {
   const userId = await requireUserId();
   if (!SENSE_EVENT_KINDS.includes(params.kind)) throw new SenseEventError('Unknown event kind');
@@ -39,8 +41,8 @@ export async function recordSenseEvent(params: {
     : null;
   const id = newId();
   await run(
-    `INSERT INTO user_sense_events (id, user_id, sense_id, kind, video_id, tokens)
-     VALUES (?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO user_sense_events (id, user_id, sense_id, kind, video_id, tokens, source)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       userId,
@@ -48,6 +50,7 @@ export async function recordSenseEvent(params: {
       params.kind,
       video?.id ?? null,
       params.positions?.length ? toJson(params.positions.map(({ s, w }) => ({ s, w }))) : null,
+      params.source ?? 'hint',
     ],
   );
   return id;

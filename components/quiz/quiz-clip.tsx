@@ -15,10 +15,13 @@ export function QuizClip({
   videoUrl,
   startTime,
   endTime,
+  active,
 }: {
   videoUrl: string;
   startTime: number;
   endTime: number;
+  /** Shown now: plays the first time; stops when the question moves on. */
+  active: boolean;
 }) {
   const t = useTranslations('quiz');
   const containerRef = useRef<HTMLDivElement>(null);
@@ -37,12 +40,16 @@ export function QuizClip({
   // Play once as soon as the player is ready.
   const autoPlayedRef = useRef(false);
   useEffect(() => {
-    if (!isReady || autoPlayedRef.current) return;
+    if (!isReady || !active || autoPlayedRef.current) return;
     autoPlayedRef.current = true;
     seekTo(startTime);
     play();
     playingClipRef.current = true;
-  }, [isReady, play, seekTo, startTime]);
+  }, [active, isReady, play, seekTo, startTime]);
+
+  useEffect(() => {
+    if (!active) pause();
+  }, [active, pause]);
 
   // Stop at the end of the sentence.
   useEffect(() => {

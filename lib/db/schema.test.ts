@@ -142,6 +142,24 @@ describe('schema migrations', () => {
     );
   });
 
+  test('familiarity events come from the hint unless said otherwise, and only known sources', async () => {
+    await db.batch(
+      [
+        `INSERT INTO user_senses (id, user_id, vocabulary_id) VALUES ('s1', 'u1', 'voc1')`,
+        `INSERT INTO user_sense_events (id, user_id, sense_id, kind) VALUES ('e1', 'u1', 's1', 'forgot')`,
+      ],
+      'write',
+    );
+    const row = (await db.execute(`SELECT source FROM user_sense_events`)).rows[0];
+    assert.equal(row.source, 'hint');
+    await assert.rejects(
+      db.execute(
+        `INSERT INTO user_sense_events (id, user_id, sense_id, kind, source) VALUES ('e2', 'u1', 's1', 'forgot', 'game')`,
+      ),
+      /CHECK/,
+    );
+  });
+
   test('migration 2 keeps only vocabulary that lookups use', async () => {
     const old = createClient({ url: ':memory:' });
     await old.execute('PRAGMA foreign_keys = ON');

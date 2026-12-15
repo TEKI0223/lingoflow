@@ -60,6 +60,17 @@ describe('quizDueAt', () => {
 });
 
 describe('orderForQuiz', () => {
+  test('equally known due ones come in random order', () => {
+    const same = ['a', 'b', 'c'].map((id) => ({ id, score: 0, dueAt: 0 }));
+    const keys: Record<string, number> = { a: 0.9, b: 0.1, c: 0.5 };
+    let i = 0;
+    const random = () => keys[['a', 'b', 'c'][i++]];
+    assert.deepEqual(
+      orderForQuiz(same, NOW, random).map((c) => c.id),
+      ['b', 'c', 'a'],
+    );
+  });
+
   test('due ones first, least known first; then the rest by when they are due', () => {
     const order = orderForQuiz(
       [

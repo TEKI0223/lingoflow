@@ -5,8 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Loader2 } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import { QuizQuestion } from '@/components/quiz/quiz-question';
-import { fetchQuizItems } from '@/lib/api/quiz';
-import { recordSenseEvent } from '@/lib/api/senses';
+import { fetchQuizItems, sendQuizAnswer } from '@/lib/api/quiz';
 import { requeue } from '@/lib/quiz/blanks';
 import type { QuizItem } from '@/types/quiz';
 
@@ -14,21 +13,35 @@ const BATCH = 5;
 /** Load more when this few questions are left. */
 const REFILL_AT = 2;
 
+type Entry = { item: QuizItem; repeat: boolean };
+
 /**
  * A round of quiz questions. With `items`, just those (the daily pop-up); without, it keeps
- * loading the next ones (the quiz page). A question answered "forgot" comes back a few questions
- * later, once. Every answer is recorded as a familiarity event.
+ * loading the next ones (the quiz page). A question answered "forgot" comes back once, a few
+ * questions later; that second go is practice and is not recorded (the first answer is).
  */
-export function QuizSession({ items, onClose }: { items?: QuizItem[]; onClose?: () => void }) {
+export function QuizSession({
+  items,
+  large = false,
+  onClose,
+  onAnswered,
+}: {
+  items?: QuizItem[];
+  large?: boolean;
+  onClose?: () => void;
+  /** After an answer was saved. */
+  onAnswered?: () => void;
+}) {
   const t = useTranslations('quiz');
   const endless = !items;
-  const [queue, setQueue] = useState<QuizItem[]>(items ?? []);
+  const [queue, setQueue] = useState<Entry[]>(
+    (items ?? []).map((item) => ({ item, repeat: false })),
+  );
   const [loading, setLoading] = useState(endless);
   const [exhausted, setExhausted] = useState(!endless);
-  const [done, setDone] = useState(0);
+  const [answered, setAnswered] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const askedRef = useRef(new Set((items ?? []).map((i) => i.senseId)));
-  const repeatedRef = useRef(new Set<string>());
   const loadingRef = useRef(false);
 
   const loadMore = useCallback(async () => {
@@ -39,7 +52,7 @@ export function QuizSession({ items, onClose }: { items?: QuizItem[]; onClose?: 
       const next = await fetchQuizItems(BATCH, [...askedRef.current]);
       next.forEach((i) => askedRef.current.add(i.senseId));
       if (next.length === 0) setExhausted(true);
-      setQueue((prev) => [...prev, ...next]);
+      setQueue((prev) => [...prev, ...next.map((item) => ({ item, repeat: false }))]);
     } catch {
       setError(t('loadFailed'));
       setExhausted(true);
@@ -57,16 +70,15 @@ export function QuizSession({ items, onClose }: { items?: QuizItem[]; onClose?: 
 
   const answer = (remembered: boolean) => {
     if (!current) return;
-    const { example } = current;
-    recordSenseEvent(current.senseId, remembered ? 'remembered' : 'forgot', {
-      videoId: example.videoExtId,
-      positions: example.tokens,
-    }).catch(() => setError(t('saveFailed')));
     const rest = queue.slice(1);
-    const again = !remembered && !repeatedRef.current.has(current.senseId);
-    if (again) repeatedRef.current.add(current.senseId);
-    setQueue(again ? requeue(rest, current) : rest);
-    setDone((n) => n + 1);
+    if (!current.repeat) {
+      sendQuizAnswer(current.item, remembered)
+        .then(() => onAnswered?.())
+        .catch(() => setError(t('saveFailed')));
+    }
+    const again = !remembered && !current.repeat;
+    setQueue(again ? requeue(rest, { item: current.item, repeat: true }) : rest);
+    setAnswered((n) => n + 1);
   };
 
   const skip = () => setQueue((q) => q.slice(1));
@@ -75,8 +87,10 @@ export function QuizSession({ items, onClose }: { items?: QuizItem[]; onClose?: 
     <div className="flex flex-col gap-4">
       {current ? (
         <QuizQuestion
-          key={`${current.senseId}-${done}`}
-          item={current}
+          key={`${current.item.senseId}-${answered}-${current.repeat}`}
+          item={current.item}
+          repeat={current.repeat}
+          large={large}
           onAnswer={answer}
           onSkip={skip}
         />
@@ -87,7 +101,7 @@ export function QuizSession({ items, onClose }: { items?: QuizItem[]; onClose?: 
         </div>
       ) : (
         <div className="flex flex-col items-start gap-3 py-6">
-          <p className="text-sm">{done > 0 ? t('finished', { count: done }) : t('nothingToAsk')}</p>
+          <p className="text-sm">{answered > 0 ? t('finished') : t('nothingToAsk')}</p>
           <div className="flex gap-2">
             {!endless && (
               <Link
@@ -110,11 +124,6 @@ export function QuizSession({ items, onClose }: { items?: QuizItem[]; onClose?: 
         </div>
       )}
       {error && <p className="text-xs text-destructive">{error}</p>}
-      {current && (
-        <p className="text-[11px] text-muted-foreground">
-          {endless ? t('doneCount', { count: done }) : t('leftCount', { count: queue.length })}
-        </p>
-      )}
     </div>
   );
 }

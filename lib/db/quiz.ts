@@ -56,9 +56,8 @@ function groupBy<T>(rows: T[], key: (row: T) => string): Map<string, T[]> {
 
 const pickOne = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
 
-/** Up to `limit` questions, leaving out the senses in `exclude` (asked already this round). */
-export async function listQuizItems(limit: number, exclude: string[] = []): Promise<QuizItem[]> {
-  const userId = await requireUserId();
+/** Every sense that can be asked, with how well it is known and when it is due. */
+export async function loadQuizCandidates(userId: string) {
   const [senses, examples, events] = await Promise.all([
     queryAll<SenseRow>(
       `SELECT s.id, s.definition, s.part_of_speech, v.canonical_form AS expression
@@ -80,33 +79,37 @@ export async function listQuizItems(limit: number, exclude: string[] = []): Prom
   ]);
   const examplesBySense = groupBy(examples, (e) => e.sense_id);
   const eventsBySense = groupBy(events, (e) => e.sense_id);
-  const skip = new Set(exclude);
   const now = Date.now();
 
-  const candidates = senses
-    .filter((sense) => !skip.has(sense.id) && examplesBySense.has(sense.id))
+  return senses
+    .filter((sense) => examplesBySense.has(sense.id))
     .map((sense) => {
-      const senseExamples = (examplesBySense.get(sense.id) ?? []).map((e) => ({
-        id: e.id,
-        at: e.created_at,
-      }));
+      const senseExamples = examplesBySense.get(sense.id) as ExampleRow[];
       const senseEvents = (eventsBySense.get(sense.id) ?? []).map((e) => ({
         kind: e.kind,
         at: e.created_at,
         lookupId: e.lookup_id,
       }));
+      const byTime = senseExamples.map((e) => ({ id: e.id, at: e.created_at }));
       return {
         id: sense.id,
         sense,
-        score: familiarityScore(senseEvents, senseExamples, now),
-        dueAt: quizDueAt(senseEvents, senseExamples),
+        examples: senseExamples,
+        score: familiarityScore(senseEvents, byTime, now),
+        dueAt: quizDueAt(senseEvents, byTime),
       };
     });
+}
 
-  return orderForQuiz(candidates, now)
+/** Up to `limit` questions, leaving out the senses in `exclude` (asked already this round). */
+export async function listQuizItems(limit: number, exclude: string[] = []): Promise<QuizItem[]> {
+  const userId = await requireUserId();
+  const skip = new Set(exclude);
+  const candidates = (await loadQuizCandidates(userId)).filter((c) => !skip.has(c.id));
+  return orderForQuiz(candidates, Date.now())
     .slice(0, limit)
-    .map(({ sense }) => {
-      const example = pickOne(examplesBySense.get(sense.id) as ExampleRow[]);
+    .map(({ sense, examples }) => {
+      const example = pickOne(examples);
       return {
         senseId: sense.id,
         expression: sense.expression,

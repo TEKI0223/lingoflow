@@ -271,4 +271,13 @@ export const MIGRATIONS: Migration[] = [
     // The local date (YYYY-MM-DD) the quiz last popped up on the first play of the day.
     statements: [`ALTER TABLE users ADD COLUMN quiz_prompted_on TEXT`],
   },
+  {
+    version: 11,
+    name: 'where a familiarity event came from',
+    // 'hint': the looked-up-before hint while watching; 'quiz': an answer in the quiz.
+    statements: [
+      `ALTER TABLE user_sense_events ADD COLUMN source TEXT NOT NULL DEFAULT 'hint'
+         CHECK (source IN ('hint', 'quiz'))`,
+    ],
+  },
 ];

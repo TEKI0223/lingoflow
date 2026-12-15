@@ -85,11 +85,24 @@ export interface QuizCandidate {
   dueAt: number;
 }
 
-/** Quiz order: the due ones first, least known first; then the rest, soonest due first. */
-export function orderForQuiz<T extends QuizCandidate>(candidates: T[], now: number): T[] {
+/** Scores this close count as equally known (and come in random order). */
+const SCORE_STEP = 0.25;
+
+/**
+ * Quiz order: the due ones first, least known first, and in random order among equally known
+ * ones (so one video's words do not all come together); then the rest, soonest due first.
+ */
+export function orderForQuiz<T extends QuizCandidate>(
+  candidates: T[],
+  now: number,
+  random: () => number = Math.random,
+): T[] {
+  const level = (c: QuizCandidate) => Math.round(c.score / SCORE_STEP);
   const due = candidates
     .filter((c) => c.dueAt <= now)
-    .sort((a, b) => a.score - b.score || a.dueAt - b.dueAt);
+    .map((c) => ({ c, key: random() }))
+    .sort((a, b) => level(a.c) - level(b.c) || a.key - b.key)
+    .map(({ c }) => c);
   const later = candidates.filter((c) => c.dueAt > now).sort((a, b) => a.dueAt - b.dueAt);
   return [...due, ...later];
 }
