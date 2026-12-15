@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { saveVersionBody } from '@/lib/api/writing';
+import { saveVersionBody, WritingRequestError } from '@/lib/api/writing';
 import { chineseRuns, countWords } from '@/lib/writing/text';
+import { useWriting } from './writing-context';
 
 const SAVE_DELAY_MS = 800;
 const RETRY_DELAY_MS = 5000;
@@ -23,6 +24,8 @@ export function VersionEditor({ versionId, body, readOnly, onChange }: Props) {
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<string | null>(null);
+  const left = useRef(false);
+  const { saveRef } = useWriting();
 
   async function flush() {
     if (timer.current) clearTimeout(timer.current);
@@ -34,10 +37,12 @@ export function VersionEditor({ versionId, body, readOnly, onChange }: Props) {
     try {
       await saveVersionBody(versionId, text);
       setSaveState((state) => (pending.current === null ? 'saved' : state));
-    } catch {
+    } catch (err) {
+      // A deleted version is not saved again; after leaving, the retry stops too.
+      if (err instanceof WritingRequestError && err.status === 404) return;
       if (pending.current === null) pending.current = text;
       setSaveState('failed');
-      timer.current = setTimeout(() => void flush(), RETRY_DELAY_MS);
+      if (!left.current) timer.current = setTimeout(() => void flush(), RETRY_DELAY_MS);
     }
   }
 
@@ -51,11 +56,15 @@ export function VersionEditor({ versionId, body, readOnly, onChange }: Props) {
       if (document.visibilityState === 'hidden') void flushRef.current();
     };
     document.addEventListener('visibilitychange', onHide);
+    const save = () => flushRef.current();
+    saveRef.current = save;
     return () => {
       document.removeEventListener('visibilitychange', onHide);
+      if (saveRef.current === save) saveRef.current = null;
+      left.current = true;
       void flushRef.current();
     };
-  }, []);
+  }, [saveRef]);
 
   function change(text: string) {
     onChange(text);

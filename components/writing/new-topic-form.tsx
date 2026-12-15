@@ -6,6 +6,7 @@ import { Loader2 } from 'lucide-react';
 import { Link, useRouter } from '@/i18n/navigation';
 import { Button } from '@/components/ui/button';
 import { createTopic } from '@/lib/api/writing';
+import { useWriting } from './writing-context';
 
 /**
  * A new topic from an overview in the learner's own words. The AI gives it an English title, or
@@ -14,6 +15,7 @@ import { createTopic } from '@/lib/api/writing';
 export function NewTopicForm() {
   const t = useTranslations('writing');
   const router = useRouter();
+  const { refresh } = useWriting();
   const [brief, setBrief] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +32,7 @@ export function NewTopicForm() {
         setBusy(false);
         return;
       }
+      await refresh();
       router.push(`/writing/${result.topicId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

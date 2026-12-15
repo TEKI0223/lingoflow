@@ -57,10 +57,9 @@ export async function listTopics(): Promise<WritingTopicSummary[]> {
     id: string;
     title: string;
     brief: string;
-    versions: number;
     updated_at: string;
   }>(
-    `SELECT t.id, t.title, t.brief, COUNT(v.id) AS versions,
+    `SELECT t.id, t.title, t.brief,
             MAX(t.updated_at, COALESCE(MAX(v.updated_at), '')) AS updated_at
      FROM user_writing_topics t LEFT JOIN user_writing_versions v ON v.topic_id = t.id
      WHERE t.user_id = ?
@@ -68,11 +67,25 @@ export async function listTopics(): Promise<WritingTopicSummary[]> {
      ORDER BY updated_at DESC`,
     [userId],
   );
+  const versions = await queryAll<{
+    id: string;
+    topic_id: string;
+    number: number;
+    updated_at: string;
+  }>(
+    `SELECT v.id, v.topic_id, v.number, v.updated_at
+     FROM user_writing_versions v JOIN user_writing_topics t ON t.id = v.topic_id
+     WHERE t.user_id = ?
+     ORDER BY v.number`,
+    [userId],
+  );
   return rows.map((r) => ({
     id: r.id,
     title: r.title,
     brief: r.brief,
-    versions: Number(r.versions),
+    versions: versions
+      .filter((v) => v.topic_id === r.id)
+      .map((v) => ({ id: v.id, number: Number(v.number), updatedAt: v.updated_at })),
     updatedAt: r.updated_at,
   }));
 }

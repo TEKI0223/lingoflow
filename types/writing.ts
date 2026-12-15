@@ -3,7 +3,8 @@ export interface WritingTopicSummary {
   id: string;
   title: string;
   brief: string;
-  versions: number;
+  /** Oldest first. */
+  versions: { id: string; number: number; updatedAt: string }[];
   /** When the topic or any of its versions last changed. */
   updatedAt: string;
 }
