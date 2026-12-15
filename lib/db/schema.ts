@@ -265,4 +265,10 @@ export const MIGRATIONS: Migration[] = [
        END`,
     ],
   },
+  {
+    version: 10,
+    name: 'daily quiz prompt',
+    // The local date (YYYY-MM-DD) the quiz last popped up on the first play of the day.
+    statements: [`ALTER TABLE users ADD COLUMN quiz_prompted_on TEXT`],
+  },
 ];

@@ -1,10 +1,13 @@
 import Image from 'next/image';
+import { useTranslations } from 'next-intl';
+import { GraduationCap } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import { LocaleSwitcher } from './locale-switcher';
 import { LogoutButton } from './logout-button';
 import { ThemeSwitcher } from './theme-switcher';
 
 export function Header() {
+  const t = useTranslations('quiz');
   return (
     <header className="sticky top-0 z-20 border-b border-border/80 bg-background/88 backdrop-blur-md">
       <div className="flex h-12 w-full items-center justify-between px-4 sm:px-6">
@@ -32,6 +35,13 @@ export function Header() {
         </Link>
 
         <nav className="ml-auto flex items-center gap-1">
+          <Link
+            href="/quiz"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <GraduationCap className="h-4 w-4" />
+            {t('title')}
+          </Link>
           <ThemeSwitcher />
           <LocaleSwitcher />
           <LogoutButton />

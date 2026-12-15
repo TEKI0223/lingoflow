@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useTranscriptSync } from '@/hooks/use-transcript-sync';
 import { useVideoPlayer } from '@/hooks/use-video-player';
+import { useDailyQuiz } from '@/hooks/use-daily-quiz';
+import { DailyQuizDialog } from '@/components/quiz/daily-quiz-dialog';
 import { useSubtitleLookup } from '@/hooks/use-subtitle-lookup';
 import { useLineLoop } from '@/hooks/use-line-loop';
 import { useWatchShortcuts } from '@/hooks/use-watch-shortcuts';
@@ -85,6 +87,7 @@ export function WatchRoom({
   const seekStep = useSeekStep();
 
   const player = useVideoPlayer({ containerRef, videoUrl });
+  const dailyQuiz = useDailyQuiz(player);
   usePlaybackProgress({
     videoId,
     initialPosition,
@@ -257,6 +260,7 @@ export function WatchRoom({
     ) : null;
 
   useWatchShortcuts({
+    disabled: dailyQuiz.items !== null,
     lookup,
     player,
     seekStep,
@@ -457,6 +461,7 @@ export function WatchRoom({
           )}
         </main>
       )}
+      {dailyQuiz.items && <DailyQuizDialog items={dailyQuiz.items} onClose={dailyQuiz.close} />}
     </div>
   );
 }

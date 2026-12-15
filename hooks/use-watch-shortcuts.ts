@@ -14,6 +14,8 @@ interface WatchShortcutOptions {
   onShiftRows?: (delta: number) => void;
   /** E: edit the current subtitle line. */
   onEditLine?: () => void;
+  /** Off while something covers the video (the daily quiz). */
+  disabled?: boolean;
 }
 
 /**
@@ -27,8 +29,10 @@ export function useWatchShortcuts({
   onToggleLoop,
   onShiftRows,
   onEditLine,
+  disabled,
 }: WatchShortcutOptions) {
   useEffect(() => {
+    if (disabled) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = document.activeElement as HTMLElement | null;
       if (
@@ -109,5 +113,5 @@ export function useWatchShortcuts({
 
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [lookup, onEditLine, onShiftRows, onToggleLoop, player, seekStep]);
+  }, [disabled, lookup, onEditLine, onShiftRows, onToggleLoop, player, seekStep]);
 }
