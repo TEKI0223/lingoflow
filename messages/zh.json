@@ -360,8 +360,6 @@
     "copyLast": "复制上一版",
     "readOnly": "旧版本只读，要改就新建一版。",
     "previous": "上一版 v{number}",
-    "showPrevious": "显示上一版",
-    "hidePrevious": "隐藏上一版",
     "bodyPlaceholder": "用英文写；想不出英文的地方可以先写中文。",
     "words": "{count} 词",
     "chineseLeft": "还有 {count} 处中文",
@@ -373,6 +371,18 @@
     "deleteTopic": "删除主题",
     "deleteTopicConfirm": "删除「{title}」和它的所有版本？",
     "error": "出错了：{message}",
-    "loading": "加载中…"
+    "loading": "加载中…",
+    "side": "参考",
+    "wordBank": "词库",
+    "wordBankGenerate": "让 AI 挑词",
+    "wordBankAgain": "重新挑",
+    "wordBankGenerating": "正在从词典里挑…",
+    "wordBankEmpty": "写之前可以让 AI 列一份词库：优先从你查过、还不太熟的词里挑，再补几个这个话题常用的表达。写进正文的会自动打勾。",
+    "wordBankNone": "这一版没有词库。",
+    "wordBankUsed": "已用上 {used} / {total}",
+    "wordBankUsedOne": "已用上",
+    "wordBankFromDictionary": "来自你的词典",
+    "hideSide": "收起参考",
+    "showSide": "参考"
   }
 }

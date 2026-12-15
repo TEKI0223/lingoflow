@@ -307,4 +307,10 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    version: 13,
+    name: 'word bank of a writing version',
+    // JSON { generatedAt, items: [{ expression, definition, meaning, hint, senseId }] } or NULL.
+    statements: [`ALTER TABLE user_writing_versions ADD COLUMN word_bank TEXT`],
+  },
 ];

@@ -16,10 +16,12 @@ interface Props {
   body: string;
   readOnly: boolean;
   onChange: (body: string) => void;
+  /** After a save: which word bank items the saved text uses. */
+  onSaved: (used: number[]) => void;
 }
 
 /** The text of one version: saved a moment after typing stops, and when leaving it. */
-export function VersionEditor({ versionId, body, readOnly, onChange }: Props) {
+export function VersionEditor({ versionId, body, readOnly, onChange, onSaved }: Props) {
   const t = useTranslations('writing');
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -35,7 +37,8 @@ export function VersionEditor({ versionId, body, readOnly, onChange }: Props) {
     pending.current = null;
     setSaveState('saving');
     try {
-      await saveVersionBody(versionId, text);
+      const { used } = await saveVersionBody(versionId, text);
+      if (!left.current) onSaved(used);
       setSaveState((state) => (pending.current === null ? 'saved' : state));
     } catch (err) {
       // A deleted version is not saved again; after leaving, the retry stops too.
@@ -56,6 +59,7 @@ export function VersionEditor({ versionId, body, readOnly, onChange }: Props) {
       if (document.visibilityState === 'hidden') void flushRef.current();
     };
     document.addEventListener('visibilitychange', onHide);
+    left.current = false;
     const save = () => flushRef.current();
     saveRef.current = save;
     return () => {

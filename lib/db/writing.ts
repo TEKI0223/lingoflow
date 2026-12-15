@@ -4,6 +4,8 @@ import { newId, nowIso, queryAll, queryOne, run, runBatch } from '@/lib/db/clien
 import { requireUserId } from '@/lib/db/lookups';
 import { AI_FEATURES } from '@/lib/ai/features';
 import { suggestTopicTitle } from '@/lib/ai/writing';
+import { findUsedItems, parseWordBank } from '@/lib/writing/word-bank';
+import { getLemmaCandidates } from '@/lib/lexicon/lemma';
 import {
   cleanTitle,
   fallbackTitle,
@@ -101,24 +103,28 @@ export async function getTopic(topicId: string): Promise<WritingTopic | null> {
     id: string;
     number: number;
     body: string;
+    word_bank: string | null;
     created_at: string;
     updated_at: string;
   }>(
-    `SELECT id, number, body, created_at, updated_at FROM user_writing_versions
+    `SELECT id, number, body, word_bank, created_at, updated_at FROM user_writing_versions
      WHERE topic_id = ? ORDER BY number`,
     [topicId],
   );
   return {
     ...topic,
-    versions: versions.map(
-      (v): WritingVersion => ({
+    versions: versions.map((v): WritingVersion => {
+      const wordBank = parseWordBank(v.word_bank);
+      return {
         id: v.id,
         number: Number(v.number),
         body: v.body,
+        wordBank,
+        used: wordBank ? findUsedItems(v.body, wordBank.items, getLemmaCandidates) : [],
         createdAt: v.created_at,
         updatedAt: v.updated_at,
-      }),
-    ),
+      };
+    }),
   };
 }
 
@@ -218,6 +224,8 @@ export async function addVersion(topicId: string, copyLast: boolean): Promise<Wr
     id: newId(),
     number: Number(last?.number ?? 0) + 1,
     body: copyLast ? (last?.body ?? '') : '',
+    wordBank: null,
+    used: [],
     createdAt: now,
     updatedAt: now,
   };
@@ -240,18 +248,30 @@ async function ownVersion(userId: string, versionId: string) {
   return version;
 }
 
-/** Saves what was written (autosave). */
-export async function saveVersionBody(versionId: string, body: unknown): Promise<string> {
+/** Saves what was written (autosave), and says which word bank items it uses. */
+export async function saveVersionBody(
+  versionId: string,
+  body: unknown,
+): Promise<{ updatedAt: string; used: number[] }> {
   const userId = await requireUserId();
   if (typeof body !== 'string') throw new WritingError('body is required', 400);
   await ownVersion(userId, versionId);
+  const text = body.slice(0, MAX_BODY_LENGTH);
   const now = nowIso();
   await run('UPDATE user_writing_versions SET body = ?, updated_at = ? WHERE id = ?', [
-    body.slice(0, MAX_BODY_LENGTH),
+    text,
     now,
     versionId,
   ]);
-  return now;
+  const row = await queryOne<{ word_bank: string | null }>(
+    'SELECT word_bank FROM user_writing_versions WHERE id = ?',
+    [versionId],
+  );
+  const wordBank = parseWordBank(row?.word_bank ?? null);
+  return {
+    updatedAt: now,
+    used: wordBank ? findUsedItems(text, wordBank.items, getLemmaCandidates) : [],
+  };
 }
 
 /** Deletes the last version (only the last, so the numbers stay in a row; never the only one). */
@@ -266,4 +286,15 @@ export async function deleteLastVersion(versionId: string): Promise<void> {
     throw new WritingError('Only the last version can be deleted', 400);
   }
   await run('DELETE FROM user_writing_versions WHERE id = ?', [versionId]);
+}
+
+/** A version's text (the current user's). */
+export async function getVersionBody(versionId: string): Promise<string> {
+  const userId = await requireUserId();
+  await ownVersion(userId, versionId);
+  const row = await queryOne<{ body: string }>(
+    'SELECT body FROM user_writing_versions WHERE id = ?',
+    [versionId],
+  );
+  return row?.body ?? '';
 }

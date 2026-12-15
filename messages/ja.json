@@ -360,8 +360,6 @@
     "copyLast": "前のバージョンをコピー",
     "readOnly": "古いバージョンは読み取り専用です。直すときは新しいバージョンを作ってください。",
     "previous": "前のバージョン v{number}",
-    "showPrevious": "前のバージョンを表示",
-    "hidePrevious": "前のバージョンを隠す",
     "bodyPlaceholder": "英語で書きましょう。英語が出てこないところは、ひとまず中国語で。",
     "words": "{count} 語",
     "chineseLeft": "中国語があと {count} か所",
@@ -373,6 +371,18 @@
     "deleteTopic": "テーマを削除",
     "deleteTopicConfirm": "「{title}」とすべてのバージョンを削除しますか？",
     "error": "エラー：{message}",
-    "loading": "読み込み中…"
+    "loading": "読み込み中…",
+    "side": "参考",
+    "wordBank": "単語リスト",
+    "wordBankGenerate": "AI に選んでもらう",
+    "wordBankAgain": "選び直す",
+    "wordBankGenerating": "辞書から選んでいます…",
+    "wordBankEmpty": "書く前に AI が単語リストを作れます。調べたことがあってまだ身についていない表現を中心に、このテーマでよく使う表現も少し加えます。本文で使うとチェックが付きます。",
+    "wordBankNone": "このバージョンには単語リストがありません。",
+    "wordBankUsed": "{total} 個中 {used} 個使用",
+    "wordBankUsedOne": "使用済み",
+    "wordBankFromDictionary": "あなたの辞書から",
+    "hideSide": "参考を隠す",
+    "showSide": "参考"
   }
 }

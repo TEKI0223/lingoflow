@@ -9,10 +9,31 @@ export interface WritingTopicSummary {
   updatedAt: string;
 }
 
+/** An expression suggested before writing: one of the learner's senses, or a common one. */
+export interface WordBankItem {
+  expression: string;
+  /** In simple English (a sense's own definition when it comes from the dictionary). */
+  definition: string;
+  /** Short, in the learner's language. */
+  meaning: string;
+  /** How it could be used for this topic: a short English phrase. */
+  hint: string;
+  /** The learner's sense it comes from, or null for a common expression the AI added. */
+  senseId: string | null;
+}
+
+export interface WordBank {
+  generatedAt: string;
+  items: WordBankItem[];
+}
+
 export interface WritingVersion {
   id: string;
   number: number;
   body: string;
+  wordBank: WordBank | null;
+  /** Indexes of the word bank items found in the body. */
+  used: number[];
   createdAt: string;
   updatedAt: string;
 }

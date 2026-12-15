@@ -58,3 +58,70 @@ export async function suggestTopicTitle(input: {
     : input.existing.find((t) => t.id === duplicateId);
   return { title: cleanTitle(data.title), duplicateOf: duplicate?.id ?? null };
 }
+
+const WORD_BANK_SCHEMA = {
+  type: 'object',
+  properties: {
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          ref: { type: 'string' },
+          expression: { type: 'string' },
+          definition: { type: 'string' },
+          meaning: { type: 'string' },
+          hint: { type: 'string' },
+        },
+        required: ['ref', 'expression', 'definition', 'meaning', 'hint'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['items'],
+  additionalProperties: false,
+};
+
+/**
+ * Expressions to have at hand before writing on a topic: mostly from the learner's own senses
+ * (`senseLines`, least known first), plus a few common ones. Items are returned unchecked
+ * (`cleanWordBank` checks them).
+ */
+export async function suggestWordBank(input: {
+  title: string;
+  brief: string;
+  previousBody: string;
+  senseLines: string[];
+  maxItems: number;
+}): Promise<unknown[]> {
+  const prompt = [
+    'A learner of English is about to write a short piece. Suggest a word bank: expressions they',
+    'could use in it.',
+    '',
+    `Topic: ${input.title}`,
+    `Their overview (may be in Chinese):\n${input.brief}`,
+    input.previousBody.trim()
+      ? `\nTheir previous version of this piece:\n${input.previousBody.trim()}`
+      : '',
+    '',
+    'Expressions they have looked up before, each with a reference in brackets, listed from the',
+    'least known to the best known:',
+    input.senseLines.length ? input.senseLines.join('\n') : '(none yet)',
+    '',
+    `Give at most ${input.maxItems} items:`,
+    '- First, 6 to 10 from the list above that would fit naturally in this piece, preferring the less',
+    '  known ones (earlier in the list). Use each only in the meaning given there. Put its reference',
+    '  in ref and copy its expression.',
+    '- Then 3 to 5 common, natural expressions that are not in the list but are very useful for this',
+    '  topic (collocations and phrases, not whole sentences or rare single words); ref is empty for these.',
+    '- Skip anything the previous version already uses well.',
+    'For every item: definition is one short sentence in simple English (for items from the list,',
+    'repeat its definition); meaning is a short gloss in Simplified Chinese; hint is a short English',
+    'phrase (at most 10 words) showing how it could be used for this topic.',
+  ].join('\n');
+  const { data } = await generateAIJson<{ items?: unknown }>(prompt, {
+    modelId: WRITING_MODEL_ID,
+    schema: WORD_BANK_SCHEMA,
+  });
+  return Array.isArray(data.items) ? data.items : [];
+}

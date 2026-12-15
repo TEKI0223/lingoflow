@@ -8,7 +8,7 @@ type Params = { params: Promise<{ id: string }> };
 export async function PUT(request: Request, { params }: Params) {
   try {
     const body = (await request.json()) as { body?: unknown };
-    return NextResponse.json({ updatedAt: await saveVersionBody((await params).id, body.body) });
+    return NextResponse.json(await saveVersionBody((await params).id, body.body));
   } catch (error) {
     return writingErrorResponse(error);
   }

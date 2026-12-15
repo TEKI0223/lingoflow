@@ -360,8 +360,6 @@
     "copyLast": "Copy the last version",
     "readOnly": "Older versions are read-only; start a new version to change it.",
     "previous": "Previous version v{number}",
-    "showPrevious": "Show previous version",
-    "hidePrevious": "Hide previous version",
     "bodyPlaceholder": "Write in English; where the English won't come, write it in Chinese for now.",
     "words": "{count, plural, one {# word} other {# words}}",
     "chineseLeft": "{count, plural, one {# bit} other {# bits}} of Chinese left",
@@ -373,6 +371,18 @@
     "deleteTopic": "Delete topic",
     "deleteTopicConfirm": "Delete “{title}” and all its versions?",
     "error": "Something went wrong: {message}",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "side": "Reference",
+    "wordBank": "Word bank",
+    "wordBankGenerate": "Suggest words",
+    "wordBankAgain": "Suggest again",
+    "wordBankGenerating": "Picking from your dictionary…",
+    "wordBankEmpty": "Before writing, the AI can list a word bank: mostly expressions you looked up and don't know well yet, plus a few common ones for this topic. Those you use get ticked.",
+    "wordBankNone": "This version has no word bank.",
+    "wordBankUsed": "Used {used} of {total}",
+    "wordBankUsedOne": "Used",
+    "wordBankFromDictionary": "From your dictionary",
+    "hideSide": "Hide reference",
+    "showSide": "Reference"
   }
 }

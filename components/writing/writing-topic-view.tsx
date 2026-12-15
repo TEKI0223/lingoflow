@@ -8,9 +8,10 @@ import { PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { useRouter } from '@/i18n/navigation';
 import { Button } from '@/components/ui/button';
 import { deleteTopic, fetchTopic } from '@/lib/api/writing';
-import type { WritingTopic } from '@/types/writing';
+import type { WritingTopic, WritingVersion } from '@/types/writing';
 import { TopicHeader } from './topic-header';
 import { VersionEditor } from './version-editor';
+import { WordBankPanel } from './word-bank-panel';
 import { useWriting } from './writing-context';
 
 /**
@@ -26,7 +27,8 @@ export function WritingTopicView({ topicId }: { topicId: string }) {
   const { topics, refresh } = useWriting();
   const [topic, setTopic] = useState<WritingTopic | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [showPrevious, setShowPrevious] = useState(true);
+  const [side, setSide] = useState<'words' | 'previous'>('words');
+  const [sideOpen, setSideOpen] = useState(true);
 
   // Load the topic, and again when the sidebar adds or removes one of its versions.
   const versionKey = topics
@@ -56,15 +58,16 @@ export function WritingTopicView({ topicId }: { topicId: string }) {
   const isLatest = selected.id === latest.id;
   const previous = isLatest && versions.length > 1 ? versions.at(-2)! : null;
 
-  function setBody(versionId: string, body: string) {
+  function patchVersion(versionId: string, changes: Partial<WritingVersion>) {
     setTopic(
       (current) =>
         current && {
           ...current,
-          versions: current.versions.map((v) => (v.id === versionId ? { ...v, body } : v)),
+          versions: current.versions.map((v) => (v.id === versionId ? { ...v, ...changes } : v)),
         },
     );
   }
+  const tab = side === 'previous' && previous ? 'previous' : 'words';
 
   async function removeTopic() {
     if (!topic || !window.confirm(t('deleteTopicConfirm', { title: topic.title }))) return;
@@ -97,37 +100,60 @@ export function WritingTopicView({ topicId }: { topicId: string }) {
         <span className="text-xs text-muted-foreground">
           {format(new Date(selected.createdAt), locale === 'en' ? 'MMM d, yyyy' : 'yyyy/M/d')}
         </span>
-        {previous && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="ml-auto text-muted-foreground"
-            onClick={() => setShowPrevious((open) => !open)}
-          >
-            {showPrevious ? <PanelRightClose /> : <PanelRightOpen />}
-            {showPrevious ? t('hidePrevious') : t('showPrevious')}
-          </Button>
-        )}
+        <Button
+          size="sm"
+          variant="ghost"
+          className="ml-auto text-muted-foreground"
+          onClick={() => setSideOpen((open) => !open)}
+        >
+          {sideOpen ? <PanelRightClose /> : <PanelRightOpen />}
+          {sideOpen ? t('hideSide') : t('showSide')}
+        </Button>
       </div>
 
-      <div
-        className={`grid gap-5 ${previous && showPrevious ? 'xl:grid-cols-[minmax(0,1fr)_340px]' : ''}`}
-      >
+      <div className={`grid gap-5 ${sideOpen ? 'xl:grid-cols-[minmax(0,1fr)_360px]' : ''}`}>
         <VersionEditor
           key={selected.id}
           versionId={selected.id}
           body={selected.body}
           readOnly={!isLatest}
-          onChange={(body) => setBody(selected.id, body)}
+          onChange={(body) => patchVersion(selected.id, { body })}
+          onSaved={(used) => patchVersion(selected.id, { used })}
         />
-        {previous && showPrevious && (
-          <aside className="flex max-h-[75vh] flex-col rounded-xl border border-border bg-muted/30 xl:order-none -order-1">
-            <h2 className="border-b border-border/60 px-4 py-2.5 text-xs font-medium text-muted-foreground">
-              {t('previous', { number: previous.number })}
-            </h2>
-            <p className="overflow-y-auto whitespace-pre-wrap px-4 py-3 text-sm leading-7 text-muted-foreground">
-              {previous.body}
-            </p>
+        {sideOpen && (
+          <aside className="-order-1 flex max-h-[75vh] flex-col rounded-xl border border-border bg-muted/30 xl:sticky xl:top-0 xl:order-none">
+            <div className="flex items-center gap-1 border-b border-border/60 px-2 py-1.5">
+              {(['words', 'previous'] as const)
+                .filter((key) => key === 'words' || previous)
+                .map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setSide(key)}
+                    aria-pressed={tab === key}
+                    className={`h-7 rounded-md px-2.5 text-xs font-medium ${
+                      tab === key
+                        ? 'bg-background shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {key === 'words' ? t('wordBank') : t('previous', { number: previous!.number })}
+                  </button>
+                ))}
+            </div>
+            {tab === 'words' ? (
+              <WordBankPanel
+                versionId={selected.id}
+                wordBank={selected.wordBank}
+                used={selected.used}
+                canGenerate={isLatest}
+                onGenerated={(wordBank, used) => patchVersion(selected.id, { wordBank, used })}
+              />
+            ) : (
+              <p className="overflow-y-auto whitespace-pre-wrap px-4 py-3 text-sm leading-7 text-muted-foreground">
+                {previous!.body}
+              </p>
+            )}
           </aside>
         )}
       </div>

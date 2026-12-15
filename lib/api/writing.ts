@@ -1,5 +1,6 @@
 import type {
   CreateTopicResult,
+  WordBank,
   WritingTopic,
   WritingTopicSummary,
   WritingVersion,
@@ -61,9 +62,19 @@ export async function addVersion(topicId: string, copyLast: boolean): Promise<Wr
   ).version;
 }
 
-export async function saveVersionBody(versionId: string, body: string): Promise<string> {
-  return (await send<{ updatedAt: string }>(`/api/writing/versions/${versionId}`, 'PUT', { body }))
-    .updatedAt;
+/** Saves a version's text; returns which word bank items it uses. */
+export function saveVersionBody(
+  versionId: string,
+  body: string,
+): Promise<{ updatedAt: string; used: number[] }> {
+  return send(`/api/writing/versions/${versionId}`, 'PUT', { body });
+}
+
+/** Asks the AI for a word bank for the newest version (replacing the one before). */
+export function generateWordBank(
+  versionId: string,
+): Promise<{ wordBank: WordBank; used: number[] }> {
+  return send(`/api/writing/versions/${versionId}/word-bank`, 'POST');
 }
 
 export async function deleteVersion(versionId: string): Promise<void> {
