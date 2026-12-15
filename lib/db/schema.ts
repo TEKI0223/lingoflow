@@ -280,4 +280,31 @@ export const MIGRATIONS: Migration[] = [
          CHECK (source IN ('hint', 'quiz'))`,
     ],
   },
+  {
+    version: 12,
+    name: 'writing topics and versions',
+    // A topic: an English title (unique per user, compared by `title_key`) and the learner's own
+    // overview (usually Chinese). Versions are numbered drafts of it, all kept.
+    statements: [
+      `CREATE TABLE user_writing_topics (
+        id          TEXT PRIMARY KEY,
+        user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        title       TEXT NOT NULL,
+        title_key   TEXT NOT NULL,
+        brief       TEXT NOT NULL DEFAULT '',
+        created_at  TEXT NOT NULL DEFAULT ${NOW},
+        updated_at  TEXT NOT NULL DEFAULT ${NOW},
+        UNIQUE (user_id, title_key)
+      )`,
+      `CREATE TABLE user_writing_versions (
+        id          TEXT PRIMARY KEY,
+        topic_id    TEXT NOT NULL REFERENCES user_writing_topics(id) ON DELETE CASCADE,
+        number      INTEGER NOT NULL,
+        body        TEXT NOT NULL DEFAULT '',
+        created_at  TEXT NOT NULL DEFAULT ${NOW},
+        updated_at  TEXT NOT NULL DEFAULT ${NOW},
+        UNIQUE (topic_id, number)
+      )`,
+    ],
+  },
 ];

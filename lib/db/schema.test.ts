@@ -160,6 +160,28 @@ describe('schema migrations', () => {
     );
   });
 
+  test('writing: one topic per title key; deleting a topic removes its versions', async () => {
+    await db.batch(
+      [
+        `INSERT INTO user_writing_topics (id, user_id, title, title_key) VALUES ('w1', 'u1', 'My Trip', 'my trip')`,
+        `INSERT INTO user_writing_versions (id, topic_id, number) VALUES ('v1', 'w1', 1)`,
+      ],
+      'write',
+    );
+    await assert.rejects(
+      db.execute(
+        `INSERT INTO user_writing_topics (id, user_id, title, title_key) VALUES ('w2', 'u1', 'MY TRIP', 'my trip')`,
+      ),
+      /UNIQUE/,
+    );
+    await assert.rejects(
+      db.execute(`INSERT INTO user_writing_versions (id, topic_id, number) VALUES ('v2', 'w1', 1)`),
+      /UNIQUE/,
+    );
+    await db.execute(`DELETE FROM user_writing_topics WHERE id = 'w1'`);
+    assert.equal(await count('user_writing_versions'), 0);
+  });
+
   test('migration 2 keeps only vocabulary that lookups use', async () => {
     const old = createClient({ url: ':memory:' });
     await old.execute('PRAGMA foreign_keys = ON');

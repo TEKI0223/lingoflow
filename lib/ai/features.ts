@@ -9,6 +9,8 @@
 export const AI_FEATURES = {
   /** Watch mode: look up selected words and phrases (/api/ai/lookup). */
   lookup: true,
+  /** Writing page: an English title for a new topic (/api/writing/topics). */
+  writing: true,
 } as const;
 
 export const AI_FEATURE_DISABLED_ERROR = 'ai_feature_disabled';
