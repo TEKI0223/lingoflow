@@ -1,5 +1,7 @@
 import type {
   CreateTopicResult,
+  Revision,
+  RevisionStatus,
   WordBank,
   WritingTopic,
   WritingTopicSummary,
@@ -79,4 +81,18 @@ export function generateWordBank(
 
 export async function deleteVersion(versionId: string): Promise<void> {
   await send(`/api/writing/versions/${versionId}`, 'DELETE');
+}
+
+/** Asks the AI to revise the newest version (the text does not change until it is saved). */
+export async function generateRevision(versionId: string): Promise<Revision> {
+  return (await send<{ revision: Revision }>(`/api/writing/versions/${versionId}/revision`, 'POST'))
+    .revision;
+}
+
+/** Saves the reviewed revision: the accepted changes go into the text. */
+export function saveRevision(
+  versionId: string,
+  decisions: Record<string, RevisionStatus>,
+): Promise<{ body: string; revision: Revision; used: number[] }> {
+  return send(`/api/writing/versions/${versionId}/revision`, 'PUT', { decisions });
 }

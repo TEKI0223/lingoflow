@@ -5,6 +5,7 @@ import { requireUserId } from '@/lib/db/lookups';
 import { AI_FEATURES } from '@/lib/ai/features';
 import { suggestTopicTitle } from '@/lib/ai/writing';
 import { findUsedItems, parseWordBank } from '@/lib/writing/word-bank';
+import { parseRevision } from '@/lib/writing/revision';
 import { getLemmaCandidates } from '@/lib/lexicon/lemma';
 import {
   cleanTitle,
@@ -104,10 +105,11 @@ export async function getTopic(topicId: string): Promise<WritingTopic | null> {
     number: number;
     body: string;
     word_bank: string | null;
+    revision: string | null;
     created_at: string;
     updated_at: string;
   }>(
-    `SELECT id, number, body, word_bank, created_at, updated_at FROM user_writing_versions
+    `SELECT id, number, body, word_bank, revision, created_at, updated_at FROM user_writing_versions
      WHERE topic_id = ? ORDER BY number`,
     [topicId],
   );
@@ -121,6 +123,7 @@ export async function getTopic(topicId: string): Promise<WritingTopic | null> {
         body: v.body,
         wordBank,
         used: wordBank ? findUsedItems(v.body, wordBank.items, getLemmaCandidates) : [],
+        revision: parseRevision(v.revision),
         createdAt: v.created_at,
         updatedAt: v.updated_at,
       };
@@ -226,13 +229,14 @@ export async function addVersion(topicId: string, copyLast: boolean): Promise<Wr
     body: copyLast ? (last?.body ?? '') : '',
     wordBank: null,
     used: [],
+    revision: null,
     createdAt: now,
     updatedAt: now,
   };
   await run(
-    `INSERT INTO user_writing_versions (id, topic_id, number, body, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [version.id, topicId, version.number, version.body, now, now],
+    `INSERT INTO user_writing_versions (id, topic_id, number, body, copied, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [version.id, topicId, version.number, version.body, copyLast ? 1 : 0, now, now],
   );
   return version;
 }

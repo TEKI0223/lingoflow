@@ -34,6 +34,7 @@ export interface WritingVersion {
   wordBank: WordBank | null;
   /** Indexes of the word bank items found in the body. */
   used: number[];
+  revision: Revision | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -50,3 +51,50 @@ export interface WritingTopic {
 export type CreateTopicResult =
   | { topicId: string; duplicate?: undefined }
   | { topicId?: undefined; duplicate: { id: string; title: string } };
+
+/** What a change from the AI's revision does. */
+export type RevisionKind = 'fix' | 'chinese' | 'recall';
+export type RevisionStatus = 'pending' | 'accepted' | 'rejected';
+
+/** One change the AI suggests, at a place in the text as it was revised. */
+export interface RevisionChange {
+  id: string;
+  start: number;
+  end: number;
+  original: string;
+  replacement: string;
+  kind: RevisionKind;
+  /** The expression the definition is about (or the point of a correction). */
+  expression: string;
+  /** In simple English. */
+  definition: string;
+  /** Why, in the learner's language. */
+  reason: string;
+  /** The learner's sense the replacement uses, if any. */
+  senseId: string | null;
+  status: RevisionStatus;
+}
+
+/** A sense the learner used rightly in the text (confirmed by the AI). */
+export interface RevisionUse {
+  senseId: string;
+  expression: string;
+  definition: string;
+  start: number;
+  end: number;
+  /** It was in the version's word bank. */
+  hinted: boolean;
+}
+
+/** The AI's last revision of a version, kept with it. */
+export interface Revision {
+  generatedAt: string;
+  /** The text that was revised; the changes' positions are in it. */
+  body: string;
+  changes: RevisionChange[];
+  used: RevisionUse[];
+  /** When the learner saved it (applied the accepted changes); null while being reviewed. */
+  savedAt: string | null;
+  /** Senses the AI's accepted changes put into this version (never credited as the learner's). */
+  inserted: string[];
+}

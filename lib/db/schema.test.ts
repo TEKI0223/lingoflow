@@ -182,6 +182,29 @@ describe('schema migrations', () => {
     assert.equal(await count('user_writing_versions'), 0);
   });
 
+  test('writing events belong to a version and go with it; kinds and sources are checked', async () => {
+    await db.batch(
+      [
+        `INSERT INTO user_senses (id, user_id, vocabulary_id) VALUES ('s1', 'u1', 'voc1')`,
+        `INSERT INTO user_writing_topics (id, user_id, title, title_key) VALUES ('w1', 'u1', 'T', 't')`,
+        `INSERT INTO user_writing_versions (id, topic_id, number) VALUES ('v1', 'w1', 1)`,
+        `INSERT INTO user_sense_events (id, user_id, sense_id, kind, source, writing_version_id)
+         VALUES ('e1', 'u1', 's1', 'used', 'writing', 'v1')`,
+        `INSERT INTO user_sense_events (id, user_id, sense_id, kind) VALUES ('e2', 'u1', 's1', 'forgot')`,
+      ],
+      'write',
+    );
+    await assert.rejects(
+      db.execute(
+        `INSERT INTO user_sense_events (id, user_id, sense_id, kind) VALUES ('e3', 'u1', 's1', 'liked')`,
+      ),
+      /CHECK/,
+    );
+    await db.execute(`DELETE FROM user_writing_versions WHERE id = 'v1'`);
+    const left = (await db.execute(`SELECT id FROM user_sense_events`)).rows.map((r) => r.id);
+    assert.deepEqual(left, ['e2']);
+  });
+
   test('migration 2 keeps only vocabulary that lookups use', async () => {
     const old = createClient({ url: ':memory:' });
     await old.execute('PRAGMA foreign_keys = ON');

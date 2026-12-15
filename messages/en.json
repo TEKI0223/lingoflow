@@ -383,6 +383,27 @@
     "wordBankUsedOne": "Used",
     "wordBankFromDictionary": "From your dictionary",
     "hideSide": "Hide reference",
-    "showSide": "Reference"
+    "showSide": "Reference",
+    "revise": "Revise",
+    "revising": "The AI is revising…",
+    "reviseContinue": "Continue reviewing",
+    "reviseAgain": "Revise again",
+    "revisionKind": {
+      "fix": "Fix",
+      "chinese": "Into English",
+      "recall": "Often forgotten"
+    },
+    "accept": "Accept",
+    "reject": "Reject",
+    "acceptAll": "Accept all",
+    "revisionTitle": "{count, plural, one {# suggestion} other {# suggestions}}",
+    "revisionNone": "Nothing to change.",
+    "usedTitle": "Expressions you learned and used ({count})",
+    "usedHinted": "word bank",
+    "usedSense": "A learned expression you used",
+    "revisionBack": "Back to editing",
+    "revisionSave": "Save ({count} accepted)",
+    "revisionTextChanged": "The text changed after the revision; please revise again.",
+    "revisionSummary": "Last revision: {accepted} of {total} accepted, {used} learned expressions used"
   }
 }

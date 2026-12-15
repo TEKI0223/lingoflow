@@ -1,12 +1,13 @@
 /**
  * How well the learner knows each sense, worked out from what happened to it (nothing is stored):
- * "remembered" / "forgot" events (from the looked-up-before hint and the quiz) and lookups of the
+ * "remembered" / "forgot" events (from the looked-up-before hint and the quiz), "used" /
+ * "used_hinted" (from writing: written by the learner, or taken from the word bank) and lookups of the
  * same sense again. A lookup made by "add as example" is the same moment as its "forgot" event and
  * counts once. Recent signals count more. Also when to quiz the sense next (spaced repetition).
  */
 
 export interface FamiliarityEvent {
-  kind: 'forgot' | 'remembered';
+  kind: 'forgot' | 'remembered' | 'used' | 'used_hinted';
   at: string;
   /** The example this event saved with "add as example", if any. */
   lookupId: string | null;
@@ -17,13 +18,24 @@ export interface FamiliarityExample {
   at: string;
 }
 
-type Signal = { at: number; remembered: boolean; weight: number };
+/**
+ * `remembered`: a good sign or a bad one. `spacing`: whether it moves the quiz schedule (using a
+ * word from the word bank shows little about remembering it, so it only adds a little to the score).
+ */
+type Signal = { at: number; remembered: boolean; weight: number; spacing: boolean };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A signal counts half as much after this many days. */
 const HALF_LIFE_DAYS = 30;
 /** Looking a sense up again weighs more than saying "forgot". */
 const RELOOKUP_WEIGHT = 1.5;
+/** Writing a sense yourself weighs more than "remembered"; using it from the word bank, less. */
+const EVENT_WEIGHTS: Record<FamiliarityEvent['kind'], number> = {
+  forgot: 1,
+  remembered: 1,
+  used: 1.5,
+  used_hinted: 0.5,
+};
 /** After "forgot" (or a new lookup), quiz again after this many days. */
 const AFTER_FORGOT_DAYS = 2;
 /** After 1, 2, 3… "remembered" in a row, quiz again after this many days. */
@@ -35,12 +47,18 @@ function signalsOf(events: FamiliarityEvent[], examples: FamiliarityExample[]): 
     .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))
     .slice(1)
     .filter((example) => !fromEvents.has(example.id))
-    .map((example) => ({ at: Date.parse(example.at), remembered: false, weight: RELOOKUP_WEIGHT }));
+    .map((example) => ({
+      at: Date.parse(example.at),
+      remembered: false,
+      weight: RELOOKUP_WEIGHT,
+      spacing: true,
+    }));
   return [
     ...events.map((e) => ({
       at: Date.parse(e.at),
-      remembered: e.kind === 'remembered',
-      weight: 1,
+      remembered: e.kind !== 'forgot',
+      weight: EVENT_WEIGHTS[e.kind],
+      spacing: e.kind !== 'used_hinted',
     })),
     ...relookups,
   ]
@@ -66,7 +84,7 @@ export function familiarityScore(
  * up, so among those the oldest come first.
  */
 export function quizDueAt(events: FamiliarityEvent[], examples: FamiliarityExample[]): number {
-  const signals = signalsOf(events, examples);
+  const signals = signalsOf(events, examples).filter((s) => s.spacing);
   const last = signals.at(-1);
   if (!last) {
     const lookedUp = examples.map((e) => Date.parse(e.at)).filter(Number.isFinite);

@@ -35,6 +35,11 @@ describe('familiarityScore', () => {
     assert.equal(score, -1);
   });
 
+  test('writing it yourself counts more than remembering; from the word bank, less', () => {
+    assert.equal(familiarityScore([ev('used', 0)], [ex('l1', 10)], NOW), 1.5);
+    assert.equal(familiarityScore([ev('used_hinted', 0)], [ex('l1', 10)], NOW), 0.5);
+  });
+
   test('older signals count less', () => {
     const recent = familiarityScore([ev('forgot', 0)], [ex('l1', 90)], NOW);
     const old = familiarityScore([ev('forgot', 30)], [ex('l1', 90)], NOW);
@@ -56,6 +61,17 @@ describe('quizDueAt', () => {
       NOW + 7 * DAY,
     );
     assert.equal(quizDueAt([], [ex('l1', 5), ex('l2', 0)]), NOW + 2 * DAY);
+  });
+});
+
+describe('quizDueAt with writing', () => {
+  test('writing it yourself counts as remembering; from the word bank does not move the schedule', () => {
+    const examples = [ex('l1', 30)];
+    assert.equal(quizDueAt([ev('used', 1)], examples), NOW - DAY + 3 * DAY);
+    assert.equal(
+      quizDueAt([ev('forgot', 5), ev('used_hinted', 1)], examples),
+      NOW - 5 * DAY + 2 * DAY,
+    );
   });
 });
 

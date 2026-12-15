@@ -17,11 +17,20 @@ const PLACEHOLDERS = new Set([
   'oneself',
 ]);
 
+const WORD = /[a-z0-9]+(?:['’-][a-z0-9]+)*/gi;
+
 /** Lowercase words of a text, apostrophes and hyphens inside a word kept. */
 export function wordsOf(text: string): string[] {
-  return (text.toLowerCase().match(/[a-z0-9]+(?:['’-][a-z0-9]+)*/g) ?? []).map((w) =>
-    w.replace(/’/g, "'"),
-  );
+  return [...text.matchAll(WORD)].map((m) => m[0].toLowerCase().replace(/’/g, "'"));
+}
+
+/** The words of a text with where each starts and ends. */
+function wordSpans(text: string): { word: string; start: number; end: number }[] {
+  return [...text.matchAll(WORD)].map((m) => ({
+    word: m[0].toLowerCase().replace(/’/g, "'"),
+    start: m.index,
+    end: m.index + m[0].length,
+  }));
 }
 
 type LemmasOf = (word: string) => string[];
@@ -35,48 +44,67 @@ function sameWord(a: Set<string>, b: Set<string>): boolean {
   return false;
 }
 
-/** Whether `pattern` (forms per word, null for a placeholder) appears in `body` from `start`. */
-function matchesAt(
+/**
+ * Where `pattern` (forms per word, null for a placeholder) appears in `body` from word `start`:
+ * the index after its last word, or -1.
+ */
+function matchEnd(
   body: Set<string>[],
   pattern: (Set<string> | null)[],
   start: number,
   p = 0,
-): boolean {
-  if (p === pattern.length) return true;
+): number {
+  if (p === pattern.length) return start;
   const want = pattern[p];
   if (want === null) {
     for (let skip = 1; skip <= 3 && start + skip <= body.length; skip++) {
-      if (matchesAt(body, pattern, start + skip, p + 1)) return true;
+      const end = matchEnd(body, pattern, start + skip, p + 1);
+      if (end >= 0) return end;
     }
-    return false;
+    return -1;
   }
-  return (
-    start < body.length && sameWord(body[start], want) && matchesAt(body, pattern, start + 1, p + 1)
-  );
+  return start < body.length && sameWord(body[start], want)
+    ? matchEnd(body, pattern, start + 1, p + 1)
+    : -1;
+}
+
+/** A text prepared for finding expressions in it (word forms worked out once). */
+export interface PreparedText {
+  spans: { start: number; end: number }[];
+  forms: Set<string>[];
+}
+
+export function prepareText(body: string, lemmasOf: LemmasOf): PreparedText {
+  const spans = wordSpans(body);
+  return { spans, forms: spans.map((s) => forms(s.word, lemmasOf)) };
 }
 
 /**
- * Indexes of the items whose expression appears in the text, in any word form ("pitched a tent"
- * for "pitch a tent"). `lemmasOf` gives a word's possible base forms.
+ * Where an expression first appears in the text, in any word form ("pitched a tent" for "pitch a
+ * tent"): character offsets, or null. `lemmasOf` gives a word's possible base forms.
  */
+export function findExpression(
+  text: PreparedText,
+  expression: string,
+  lemmasOf: LemmasOf,
+): { start: number; end: number } | null {
+  const pattern = wordsOf(expression).map((w) => (PLACEHOLDERS.has(w) ? null : forms(w, lemmasOf)));
+  while (pattern[0] === null) pattern.shift();
+  while (pattern.at(-1) === null) pattern.pop();
+  if (pattern.length === 0) return null;
+  for (let i = 0; i < text.forms.length; i++) {
+    const end = matchEnd(text.forms, pattern, i);
+    if (end >= 0) return { start: text.spans[i].start, end: text.spans[end - 1].end };
+  }
+  return null;
+}
+
+/** Indexes of the word bank items whose expression appears in the text, in any word form. */
 export function findUsedItems(body: string, items: WordBankItem[], lemmasOf: LemmasOf): number[] {
-  const text = wordsOf(body).map((w) => forms(w, lemmasOf));
-  const used: number[] = [];
-  items.forEach((item, index) => {
-    const pattern = wordsOf(item.expression).map((w) =>
-      PLACEHOLDERS.has(w) ? null : forms(w, lemmasOf),
-    );
-    while (pattern[0] === null) pattern.shift();
-    while (pattern.at(-1) === null) pattern.pop();
-    if (pattern.length === 0) return;
-    for (let i = 0; i < text.length; i++) {
-      if (matchesAt(text, pattern, i)) {
-        used.push(index);
-        return;
-      }
-    }
-  });
-  return used;
+  const text = prepareText(body, lemmasOf);
+  return items.flatMap((item, index) =>
+    findExpression(text, item.expression, lemmasOf) ? [index] : [],
+  );
 }
 
 const text = (value: unknown, max: number): string =>

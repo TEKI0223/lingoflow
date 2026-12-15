@@ -383,6 +383,27 @@
     "wordBankUsedOne": "使用済み",
     "wordBankFromDictionary": "あなたの辞書から",
     "hideSide": "参考を隠す",
-    "showSide": "参考"
+    "showSide": "参考",
+    "revise": "添削",
+    "revising": "AI が添削しています…",
+    "reviseContinue": "添削の続きを見る",
+    "reviseAgain": "もう一度添削",
+    "revisionKind": {
+      "fix": "修正",
+      "chinese": "英語に",
+      "recall": "よく忘れる表現に"
+    },
+    "accept": "採用",
+    "reject": "不採用",
+    "acceptAll": "すべて採用",
+    "revisionTitle": "添削 {count} か所",
+    "revisionNone": "直すところはありません。",
+    "usedTitle": "使えた学習済みの表現（{count}）",
+    "usedHinted": "単語リスト",
+    "usedSense": "使えた学習済みの表現",
+    "revisionBack": "編集に戻る",
+    "revisionSave": "保存（{count} か所採用）",
+    "revisionTextChanged": "添削のあとで本文が変わりました。もう一度添削してください。",
+    "revisionSummary": "前回の添削：{total} か所中 {accepted} か所採用、学習済みの表現を {used} 個使用"
   }
 }

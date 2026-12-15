@@ -111,6 +111,8 @@ export interface GenerateJsonOptions extends GenerateOptions {
   /** JSON Schema describing the expected object. */
   schema: Record<string, unknown>;
   systemPrompt?: string;
+  /** How long the Claude CLI may take (default 90 s). */
+  timeoutMs?: number;
 }
 
 export interface GenerateJsonResult<T> {
@@ -144,7 +146,7 @@ export async function generateAIJson<T>(
       systemPrompt: options.systemPrompt,
       effort: 'low',
       jsonSchema: options.schema,
-      timeoutMs: 90_000,
+      timeoutMs: options.timeoutMs ?? 90_000,
     });
     const data = (result.structured ?? JSON.parse(stripJsonFences(result.text))) as T;
     return { data, model: result.model ?? resolved.id };

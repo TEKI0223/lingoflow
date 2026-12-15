@@ -383,6 +383,27 @@
     "wordBankUsedOne": "已用上",
     "wordBankFromDictionary": "来自你的词典",
     "hideSide": "收起参考",
-    "showSide": "参考"
+    "showSide": "参考",
+    "revise": "修改",
+    "revising": "AI 正在修改…",
+    "reviseContinue": "继续看修改",
+    "reviseAgain": "再改一次",
+    "revisionKind": {
+      "fix": "改错",
+      "chinese": "换成英文",
+      "recall": "换成常忘的"
+    },
+    "accept": "接受",
+    "reject": "不接受",
+    "acceptAll": "全部接受",
+    "revisionTitle": "修改建议 {count} 处",
+    "revisionNone": "没有要改的地方。",
+    "usedTitle": "你自己用上的学过的表达（{count}）",
+    "usedHinted": "词库提示",
+    "usedSense": "用上的学过的表达",
+    "revisionBack": "返回编辑",
+    "revisionSave": "保存（接受 {count} 处）",
+    "revisionTextChanged": "正文在修改之后又改过了，请重新点「修改」。",
+    "revisionSummary": "上次修改：接受 {accepted} / {total} 处，用上 {used} 个学过的表达"
   }
 }

@@ -125,3 +125,123 @@ export async function suggestWordBank(input: {
   });
   return Array.isArray(data.items) ? data.items : [];
 }
+
+const REVISION_SCHEMA = {
+  type: 'object',
+  properties: {
+    changes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          original: { type: 'string' },
+          replacement: { type: 'string' },
+          kind: { type: 'string', enum: ['fix', 'chinese', 'recall'] },
+          expression: { type: 'string' },
+          definition: { type: 'string' },
+          reason: { type: 'string' },
+          sense_ref: { type: 'string' },
+        },
+        required: [
+          'original',
+          'replacement',
+          'kind',
+          'expression',
+          'definition',
+          'reason',
+          'sense_ref',
+        ],
+        additionalProperties: false,
+      },
+    },
+    used: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { ref: { type: 'string' }, correct: { type: 'boolean' } },
+        required: ['ref', 'correct'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['changes', 'used'],
+  additionalProperties: false,
+};
+
+export interface RevisionModelOutput {
+  changes: {
+    original: string;
+    replacement: string;
+    kind: string;
+    expression: string;
+    definition: string;
+    reason: string;
+    sense_ref: string;
+  }[];
+  used: { ref: string; correct: boolean }[];
+}
+
+/**
+ * The AI's revision of a piece of writing: small changes, each with why (not a rewrite), and which
+ * of the learner's senses found in the text are used rightly. `foundLines` are senses whose
+ * expression appears in the text ([S1]…); `forgottenLines` are senses the learner often forgets
+ * ([R1]…), to work in where they fit.
+ */
+export async function reviseWriting(input: {
+  title: string;
+  brief: string;
+  body: string;
+  foundLines: string[];
+  forgottenLines: string[];
+  maxRecall: number;
+}): Promise<RevisionModelOutput> {
+  const prompt = [
+    'A learner of English (native language: Simplified Chinese) wrote the piece below. Revise it',
+    'with small, separate changes; do not rewrite it as a whole, and keep their voice and ideas.',
+    '',
+    `Topic: ${input.title}`,
+    `What they wanted to write (their overview, may be in Chinese):\n${input.brief}`,
+    '',
+    'Their text:',
+    '<<<',
+    input.body,
+    '>>>',
+    '',
+    'Expressions from their own dictionary that appear in the text (with the meaning they learned):',
+    input.foundLines.length ? input.foundLines.join('\n') : '(none)',
+    '',
+    'Expressions they looked up before and often forget:',
+    input.forgottenLines.length ? input.forgottenLines.join('\n') : '(none)',
+    '',
+    'Give changes of three kinds:',
+    '- fix: mistakes in grammar, spelling, word choice or collocation, and wording a native speaker',
+    '  would not use. Only real problems, not taste.',
+    '- chinese: every piece of Chinese in the text becomes natural English that says what they meant',
+    '  (use the overview to understand it). Prefer an expression from the two lists above when it',
+    '  fits exactly.',
+    `- recall: at most ${input.maxRecall} places where an expression from the often-forget list fits`,
+    '  naturally and says the same thing better; skip this if nothing fits well.',
+    'For each change:',
+    '- original: the exact text to replace, copied character for character from their text, as',
+    '  short as possible but long enough to be found (a few words around it are fine).',
+    '- replacement: what goes in its place (keep the words around the same as in original).',
+    '- expression: the word or expression the change is about (for a grammar fix, the corrected',
+    '  form or the point, e.g. "past tense: went").',
+    '- definition: one short sentence in simple English: what the expression means, or the rule.',
+    '- reason: one or two short sentences in Simplified Chinese saying why this is better.',
+    '- sense_ref: the reference in brackets ([S2], [R5]) when the replacement uses that expression in',
+    '  that meaning; otherwise empty.',
+    '',
+    'used: for every expression in the first list, whether the learner used it in the meaning given',
+    'there and used it correctly (ref and correct).',
+  ].join('\n');
+  const { data } = await generateAIJson<Partial<RevisionModelOutput>>(prompt, {
+    modelId: WRITING_MODEL_ID,
+    schema: REVISION_SCHEMA,
+    timeoutMs: 240_000,
+  });
+  return {
+    changes: Array.isArray(data.changes) ? data.changes : [],
+    used: Array.isArray(data.used) ? data.used : [],
+  };
+}

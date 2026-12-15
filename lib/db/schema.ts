@@ -313,4 +313,46 @@ export const MIGRATIONS: Migration[] = [
     // JSON { generatedAt, items: [{ expression, definition, meaning, hint, senseId }] } or NULL.
     statements: [`ALTER TABLE user_writing_versions ADD COLUMN word_bank TEXT`],
   },
+  {
+    version: 14,
+    name: 'familiarity from writing, and the AI revision of a version',
+    // Events gain two kinds from writing: "used" (the learner wrote the sense themselves) and
+    // "used_hinted" (they used it from the version's word bank), with source 'writing' and the
+    // version they belong to. The CHECKs can only change by rebuilding the table; every event is
+    // copied as it is. The trigger of migration 9 is dropped and made again around the rebuild.
+    // A version keeps its last AI revision (JSON) and whether it started as a copy of the last.
+    statements: [
+      `DROP TRIGGER user_lookups_sense_moved`,
+      `CREATE TABLE user_sense_events_new (
+        id                  TEXT PRIMARY KEY,
+        user_id             TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        sense_id            TEXT NOT NULL REFERENCES user_senses(id) ON DELETE CASCADE,
+        kind                TEXT NOT NULL
+                            CHECK (kind IN ('forgot', 'remembered', 'used', 'used_hinted')),
+        video_id            TEXT REFERENCES videos(id) ON DELETE SET NULL,
+        lookup_id           TEXT REFERENCES user_lookups(id) ON DELETE SET NULL,
+        created_at          TEXT NOT NULL DEFAULT ${NOW},
+        tokens              TEXT,
+        source              TEXT NOT NULL DEFAULT 'hint'
+                            CHECK (source IN ('hint', 'quiz', 'writing')),
+        writing_version_id  TEXT REFERENCES user_writing_versions(id) ON DELETE CASCADE
+      )`,
+      `INSERT INTO user_sense_events_new
+         (id, user_id, sense_id, kind, video_id, lookup_id, created_at, tokens, source)
+       SELECT id, user_id, sense_id, kind, video_id, lookup_id, created_at, tokens, source
+       FROM user_sense_events`,
+      `DROP TABLE user_sense_events`,
+      `ALTER TABLE user_sense_events_new RENAME TO user_sense_events`,
+      `CREATE INDEX idx_user_sense_events_sense ON user_sense_events(user_id, sense_id, created_at)`,
+      `CREATE INDEX idx_user_sense_events_writing ON user_sense_events(writing_version_id)`,
+      `CREATE TRIGGER user_lookups_sense_moved
+       AFTER UPDATE OF sense_id ON user_lookups
+       WHEN NEW.sense_id IS NOT NULL AND NEW.sense_id IS NOT OLD.sense_id
+       BEGIN
+         UPDATE user_sense_events SET sense_id = NEW.sense_id WHERE lookup_id = NEW.id;
+       END`,
+      `ALTER TABLE user_writing_versions ADD COLUMN revision TEXT`,
+      `ALTER TABLE user_writing_versions ADD COLUMN copied INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
 ];
