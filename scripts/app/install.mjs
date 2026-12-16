@@ -14,6 +14,7 @@ import {
   CONFIG_FILE,
   DEFAULT_PORT,
   LAUNCH_AGENTS,
+  linkEnvFile,
   LOG_DIR,
   readConfig,
   ROOT,
@@ -119,7 +120,11 @@ if (!existsSync(path.join(APP_DIR, '.git'))) {
   execFileSync('/usr/bin/git', ['clone', '--quiet', '--branch', config.branch, repo, APP_DIR], {
     stdio: 'inherit',
   });
+} else {
+  // The working copy may have moved (say, out of a folder iCloud syncs): fetch from where it is now.
+  execFileSync('/usr/bin/git', ['-C', APP_DIR, 'remote', 'set-url', 'origin', repo]);
 }
+linkEnvFile(repo);
 
 const gitDir = path.join(repo, '.git');
 writeFileSync(

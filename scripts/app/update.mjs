@@ -5,12 +5,12 @@
 
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync } from 'node:fs';
-import { lstatSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   APP_DIR,
   childEnv,
+  linkEnvFile,
   log,
   rotateLog,
   readConfig,
@@ -90,17 +90,7 @@ function main() {
     git(['reset', '--quiet', '--hard', commit]);
     git(['clean', '--quiet', '-fd']); // Ignored files stay: node_modules, builds, .env.local.
 
-    // The app reads the working copy's settings (API keys, database location).
-    const envLink = path.join(APP_DIR, '.env.local');
-    const envSource = path.join(config.repo, '.env.local');
-    if (existsSync(envSource)) {
-      try {
-        if (lstatSync(envLink)) unlinkSync(envLink);
-      } catch {
-        // No link yet.
-      }
-      symlinkSync(envSource, envLink);
-    }
+    linkEnvFile(config.repo);
 
     const lockHash = fileHash(path.join(APP_DIR, 'package-lock.json'));
     if (lockHash !== state.lockHash || !existsSync(path.join(APP_DIR, 'node_modules'))) {

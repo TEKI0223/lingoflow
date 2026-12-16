@@ -10,7 +10,8 @@
 // The scripts are plain Node because launchd may not let bash or git read ~/Documents, while node
 // (and what it starts) can.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, statSync } from 'node:fs';
+import { symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -87,4 +88,17 @@ export function databaseEnv(repo) {
     // No .env.local: use the default file.
   }
   return { LINGOFLOW_DB_URL: `file:${path.join(repo, '.local', 'lingoflow.db')}` };
+}
+
+/** Links the clone's .env.local to the working copy's: the app reads its settings (API keys). */
+export function linkEnvFile(repo) {
+  const link = path.join(APP_DIR, '.env.local');
+  const source = path.join(repo, '.env.local');
+  if (!existsSync(source)) return;
+  try {
+    if (lstatSync(link)) unlinkSync(link);
+  } catch {
+    // No link yet.
+  }
+  symlinkSync(source, link);
 }

@@ -37,6 +37,7 @@
 
 - 日志：`~/Library/Application Support/LingoFlow/logs/`（`update.log` 是编译记录，`server.log` 是服务输出）。
 - 设置：同目录的 `config.json`（跟哪个分支、监听地址、端口），改完重新 `npm run app:install`。
+- 项目文件夹搬了位置（不要放在 iCloud 同步的文件夹里）：先在新位置 `npm run app:uninstall` 停掉服务，把旧位置的数据库复制过来（`sqlite3 旧/.local/lingoflow.db "VACUUM INTO '新/.local/lingoflow.db'"`），再在新位置 `npm run app:install`。安装会把安装版的拉取来源和 `.env.local` 链接一起改到新位置。
 - 想强制重新编译当前版本：`node "$HOME/Library/Application Support/LingoFlow/app/scripts/app/update.mjs" --force`。
 
 ## 开发
